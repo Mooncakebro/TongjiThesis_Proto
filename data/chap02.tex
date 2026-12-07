@@ -1,0 +1,121 @@
+%=====================================================================
+% 第 2 章 基于 BEV 表征的可解释端到端自动驾驶方法（正文约 21–24 页）
+% 素材：[BEVDrive]（IEEE RA-L 2026），[杜博] 第 5 章
+% 边界：本章不得出现 De Haan 刹车指示灯悖论、SCM 因果图、后门路径与 do(·) 算子（留至第 4 章）
+%=====================================================================
+\chapter{基于BEV表征的可解释端到端自动驾驶方法}
+\label{chap:bev}
+
+\section{引言}
+\label{sec:bev:intro}
+% 写作要点：微缩版导论——端到端背景、黑盒与空间表征挑战、现有方法局限、
+%           BEVDrive-E2E 整体架构思路与核心实验结论。
+% 参考：[BEVDrive] Sec.I；[杜博] 5.1。
+
+\section{端到端表征瓶颈分析与行为克隆建模}
+\label{sec:bev:analysis}
+
+\subsection{黑盒不可解释性与多模态空间表征瓶颈分析}
+\label{sec:bev:analysis:bottleneck}
+% 写作要点：严格「先动机、再建模」，建立三项不足与后续核心模块的一一对应：
+%   ① 多尺度 BEV 特征融合与利用不足
+%        → 2.3.2 混合 BEV 特征融合模块（HBFM）
+%   ② 隐式黑盒与碎片化辅助任务导致可解释性不足
+%        → 2.3.3 统一语义 BEV 地图 + 2.5 两阶段训练
+%   ③ 全局池化破坏空间拓扑且单模态回归存在路径歧义
+%        → 2.4.1 交叉注意力规划头 + 2.4.2 目标速度词元
+% 术语提示：首次出现时区分「视觉—点云多模态空间表征（多传感器模态）」
+%           与「轨迹规划的多模态分布歧义（多峰意图）」。
+% 参考：[BEVDrive] Sec.I 第 2–4 段；[杜博] 5.2 末段 / 5.3.1 首段 / 5.4.1 首段 / 5.4.2 前两段。
+
+\subsection{基于行为克隆的端到端自动驾驶建模}
+\label{sec:bev:analysis:bc}
+% 写作要点：模仿学习 → 行为克隆的完整三步数学推导、输入输出与优化目标定义，
+%           引出闭环状态分布偏移问题，顺势接入 2.3。
+% 参考：[BEVDrive] Sec.III-A 式 (1)–(3)。
+
+\section{多模态BEV特征融合与统一语义感知解码}
+\label{sec:bev:fusion}
+
+\subsection{多模态特征提取与视角空间对齐}
+\label{sec:bev:fusion:alignment}
+% 写作要点：略写，控制在 1–1.5 页（非创新前置对齐模块）。
+%           双分支 RegNetY 提取 RGB 与展平 LiDAR 多尺度特征，
+%           直接引用 LSS / DVT 既有成熟视角转换范式完成对齐得到 {F_i}，
+%           不展开 DVT 的骨干与实例分割头细节。
+% 参考：[BEVDrive] Sec.III-B；[杜博] 5.3.1。
+
+\subsection{基于混合架构的多尺度特征融合}
+\label{sec:bev:fusion:hbfm}
+% 写作要点：HBFM——余弦位置编码、自注意力全局增强与 6 层改进型双向 FPN 局部聚合。
+% 参考：[BEVDrive] Sec.III-C 式 (4)–(6) 与 Fig.2；[杜博] 5.3.2、3.3.1（BiFPN 拓扑与图 3.4）。
+% 消融对应：w/o HBFM。
+
+\subsection{融合语义分割与目标检测的统一BEV地图构建}
+\label{sec:bev:fusion:map}
+% 写作要点：LSFE / DPC / MC 语义分割解码器 + CenterNet 热力图/尺寸/偏移检测分支，
+%           二者并行解码形成统一紧凑语义 BEV 地图。
+% 参考：[BEVDrive] Sec.III-D 与 Fig.3；[杜博] 5.3.3、3.3.5（算子细节与图 3.7）。
+% 消融对应：w/o BEV Seg.。
+
+\section{空间感知驱动的自回归轨迹规划与级联控制}
+\label{sec:bev:planning}
+
+\subsection{基于交叉注意力的自回归路点预测解码器}
+\label{sec:bev:planning:decoder}
+% 写作要点：以 transformer 解码器自回归预测序列路点，用交叉注意力替代全局平均池化，
+%           以保持 BEV 栅格的空间信息并对远距路点外推更稳。
+% 参考：[BEVDrive] Sec.III-E；[杜博] 5.4.1。
+
+\subsection{缓解多模态路径歧义的目标速度词元机制}
+\label{sec:bev:planning:speed}
+% 写作要点：在路点查询中加入自车目标速度词元，抑制路口等场景下的航点多峰歧义。
+% 参考：[BEVDrive] Sec.III-E；[杜博] 5.4.2。
+
+\subsection{纵横向解耦的前瞻级联PID控制器设计}
+\label{sec:bev:planning:pid}
+% 写作要点：横向 PID 由当前速度确定前视路点索引并跟踪期望航向角；
+%           纵向 PID 依据当前速度、目标速度与制动标志输出油门；输出限幅 [-1, 1]。
+% 参考：[BEVDrive] Sec.III-E 与 Fig.4；[杜博] 5.4.3 式 (5.4)–(5.7) 与图 5.4。
+
+\section{两阶段协同训练策略与多任务损失函数}
+\label{sec:bev:training}
+% 写作要点：第一阶段仅用 BEV 感知损失预训练骨干与 HBFM；
+%           第二阶段端到端联合微调，总损失为分割 + 检测 + 路点 + 目标速度四项之和。
+% 参考：[BEVDrive] Sec.III-F / IV-D 式 (7)；[杜博] 5.5 式 (5.8)–(5.9)。
+
+\section{实验设计与结果分析}
+\label{sec:bev:experiments}
+
+\subsection{闭环仿真平台、数据集与评价指标}
+\label{sec:bev:exp:setup}
+% 写作要点：Town05 Long、Longest6、Bench2Drive、DEV10 四个基准；
+%           指标 DS / RC / IS / SR / Multi-Ability / IoU 的定义与公式。
+% 参考：[BEVDrive] Sec.IV-A–D；[杜博] 5.6.1。
+
+\subsection{闭环自动驾驶综合性能与多能力对比评估}
+\label{sec:bev:exp:results}
+% 写作要点：Bench2Drive 13 个基线对比与 L1.0 双榜单（Town05 Long / Longest6）。
+% 口径：BEVDrive-E2E 在 Bench2Drive 为 DS 87.09 / SR 71.36 / Multi-Ab Mean 67.60
+%       （TF++ 为 84.21 / 67.27 / 64.39）；
+%       Town05 Long 为 DS 67.5 / RC 76.3 / IS 0.91；Longest6 为 DS 76.7 / RC 85.2 / IS 0.91。
+% 参考：[BEVDrive] Table I–III；[杜博] 表 5.1–5.3。
+
+\subsection{核心模块消融实验与分析}
+\label{sec:bev:exp:ablation}
+% 写作要点：DEV10 8 行消融、逐类分割 IoU 与每公里碰撞统计，
+%           并结合与 TF++ 的对比说明 BEV 对齐与混合融合的协同增益。
+% 口径：Full Model 为 DS 85.93 / RC 94.88 / IS 0.89；BEV 分割 Mean IoU 48.32（TF++ 46.36）。
+% 参考：[BEVDrive] Table IV–VI；[杜博] 表 5.4–5.6。
+
+\subsection{驾驶决策可视化分析}
+\label{sec:bev:exp:visualization}
+% 写作要点：五大驾驶能力下的正常结果与缺失模块失效归因可视化，
+%           说明显式 BEV 抽象如何帮助定位失败原因。
+% 参考：[BEVDrive] Sec.IV-G 与 Fig.5；[杜博] 图 5.5。
+
+\section{本章小结}
+\label{sec:bev:summary}
+% 写作要点：总结显式 BEV 表征与控制底座；指出其仍建立在离线全量训练的封闭分布假设上，
+%           无法检验开放非平稳环境中的抗遗忘与泛化能力；
+%           本章确立的多任务 BEV 感知监督与级联控制范式，为下一章基准构建提供评测基座参考。
