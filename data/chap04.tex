@@ -11,26 +11,26 @@
 \label{sec:dell:intro}
 % 写作要点：回扣第 3 章基线实证（即便继承第 2 章验证有效的 BEV 辅助感知监督，
 %           传统参数级方法仍面临固定容量覆写、跨任务不可观测混淆因子干扰、
-%           解码器刚性与正则化冲突），给出 DeLL* 总体架构图、四大核心设计思路
+%           解码器刚性与正则化冲突），给出 DeLL 总体架构图、四大核心设计思路
 %           与主要实验结论。
 % 参考：[DeLL] Sec.1 与 Sec.3 首段、Fig.2；[杜博] 6.1 图 6.1–6.2；[中期] 2.1–2.2；[PPT]。
 
-\section{持续学习中的灾难性遗忘与因果混淆困境}
+\section{端到端自动驾驶中的灾难性遗忘与因果图分析}
 \label{sec:dell:problem}
-% 写作要点：本节不设三级标题，行文严格「先动机、再建模」。
+% 写作要点：本节不拆三级标题，行文严格「先动机、再建模」。
 % 先用 (1)–(4) 剖析四大现有瓶颈并与后续核心模块一一对应：
-%   ① 固定容量参数覆写与知识结构化组织缺失 → 4.3 DPMM 动态双知识空间
-%   ② 不可观测混淆因子诱发的跨任务因果混淆 → 4.4 知识引导的因果特征增强模块
-%   ③ 传统自回归解码器架构刚性与误差累积   → 4.5 动态轨迹知识库驱动的演化式轨迹解码器
-%   ④ 传统正则化刚性锁死与固定蒸馏生硬对齐 → 4.6 优势锚定自适应蒸馏优化策略
+%   (1) 固定容量参数覆写与知识结构化组织缺失 → 4.3 DPMM 动态知识空间；
+%   (2) 不可观测混淆因子诱发的跨任务因果混淆 → 4.4 知识引导的因果特征增强模块；
+%   (3) 传统自回归解码器架构刚性与误差累积   → 4.5 知识驱动的演化式轨迹解码器；
+%   (4) 传统正则化刚性锁死与固定蒸馏生硬对齐 → 4.6 面向持续学习的协同优化策略。
 % 随后建立 POMDP 下的结构因果模型 SCM 与后门路径的形式化定义，
 % 说明持续模仿学习中遗忘与因果混淆互为放大，而结构化知识空间一石二鸟。
 % 参考：[杜博] 6.2 含图 6.3；[DeLL] Sec.1 与 Sec.3.3 首段；[中期] 2.1；[PPT] 第 1 页。
 
-\section{基于狄利克雷过程混合模型的动态双知识空间构建}
+\section{基于狄利克雷过程混合模型的动态知识空间}
 \label{sec:dell:dpmm}
 
-\subsection{非参数贝叶斯理论与狄利克雷过程混合模型}
+\subsection{非参数贝叶斯与狄利克雷过程混合模型}
 \label{sec:dell:dpmm:theory}
 % 写作要点：Dirichlet 过程 G ~ DP(α, H)、折棍构造（GEM）、Normal-Wishart 基分布
 %           与对角高斯近似、memoVB 在线增量变分更新、Birth-Merge 启发式，
@@ -52,39 +52,39 @@
 \section{知识引导的因果特征增强模块}
 \label{sec:dell:causal}
 
-\subsection{基于知识锚点中介变量的前门调整机制}
+\subsection{知识锚点作为中介变量的前门调节机制}
 \label{sec:dell:causal:frontdoor}
 % 写作要点：前门路径 X→M→Y 的构造与 P(Y|do(X)) 的可识别性；
 %           以 DPMM 生成的知识锚点集合作为中介变量 M 的离散状态空间，
 %           即便存在不可观测混淆因子 U（X←U→Y）仍可识别干预分布。
 % 参考：[DeLL] Sec.3.3 式 (2)；[杜博] 6.4.1 式 (6.3)；[中期] 2.2.2。
 
-\subsection{融合特征增强模块的双注意力去混淆方法}
+\subsection{感知特征的双重注意力去混淆}
 \label{sec:dell:causal:ffem}
 % 写作要点：FFEM——特征锚点投影为 K/V、当前融合特征为 Q 的交叉注意力
 %           即计算 Σ_m P(m|x)，再以 Sigmoid-MLP 门控自适应融合原始与增强特征。
 % 参考：[DeLL] Sec.3.3 式 (3)–(4)；[杜博] 6.4.2（注意修正其公式顺序）；
 %       [中期] 2.2.2 图 2-3。
 
-\subsection{轨迹特征增强模块的轨迹先验补偿方法}
+\subsection{轨迹特征的运动学先验补偿}
 \label{sec:dell:causal:tfem}
 % 写作要点：TFEM——把轨迹锚点经位置编码与时序扩展投影为时空特征，
 %           复用同一套交叉注意力 + 门控干预；速度特征走残差旁路直送下游速度解码器。
 % 参考：[DeLL] Sec.3.3；[杜博] 6.4.3；[中期] 2.2.2 图 2-3。
 
-\section{动态轨迹知识库驱动的演化式轨迹解码器}
+\section{知识驱动的演化式轨迹解码器}
 \label{sec:dell:decoder}
 
-\subsection{基于动态规划词元池的Transformer交互机制}
+\subsection{动态词元池与并行规划交互机制}
 \label{sec:dell:decoder:tokens}
 % 写作要点：时序编码网络把异构轨迹锚点映射为动态规划词元，词元池随 K_t 无界扩展
 %           （利用 transformer 的置换不变性与序列灵活性）；
 %           规划交互 transformer 以词元为 Q、场景上下文为 K/V 并行交叉注意力。
 % 参考：[DeLL] Sec.3.4；[杜博] 6.5 前三段；[中期] 2.2.3 图 2-4。
 
-\subsection{面向并行轨迹规划的双分支解耦预测头}
+\subsection{模式评分与偏移修正的双分支路点预测}
 \label{sec:dell:decoder:head}
-% 写作要点：粗粒度分支输出各锚点选择得分并转成温度缩放概率分布，
+% 写作要点：粗粒度分支输出各锚点模式得分并转成温度缩放概率分布，
 %           细粒度分支预测几何偏移得到候选轨迹集合；
 %           以 Top-K 路由并行选出最终轨迹，替代自回归生成以消除误差累积。
 % 参考：[DeLL] Sec.3.4 式 (5)；[杜博] 6.5 式 (6.6)；[中期] 2.2.3 图 2-4。
@@ -92,13 +92,13 @@
 \section{面向持续学习的协同优化策略设计}
 \label{sec:dell:optimization}
 
-\subsection{面向新任务的多目标损失函数设计}
+\subsection{感知与规划协同的多任务基础损失}
 \label{sec:dell:optimization:loss}
 % 写作要点：总损失 = BEV 分割 + 检测 + 轨迹 + 速度；
 %           轨迹损失再分解为锚点选择概率损失（KL）、最优轨迹损失与加权轨迹损失。
 % 参考：[DeLL] Sec.3.5 式 (6)–(9)；[杜博] 6.5 末段式 (6.7)。
 
-\subsection{优势锚定自适应蒸馏损失设计}
+\subsection{优势锚定的自适应蒸馏损失}
 \label{sec:dell:optimization:a3d}
 % 写作要点：先承接 4.5 演化轨迹解码器输出的锚点概率分布（原生支持分布级 KL 蒸馏），
 %           立起「直接套用固定权重蒸馏（LwF 变体）在弱教师场景下生硬对齐、误导学生模型」的靶子；
@@ -106,46 +106,292 @@
 %           参考可靠性门控 1(Acc_ref > τ)、动态权重 λ(B) 与冻结旧网络蒸馏。
 % 参考：[PPT] 第 1 页。
 
-\section{实验设计与结果分析}
+\section{实验结果与分析}
 \label{sec:dell:experiments}
 
 \subsection{持续学习性能评估}
 \label{sec:dell:exp:lifelong}
-% 写作要点：注明沿用 3.6.1 的统一评测环境与流式协议，只补充 DeLL* 专属超参；
+% 写作要点：注明沿用第 3 章 3.6.1 的统一评测环境与训练配置，只补充 DeLL 专属超参；
 %           给出与第 3 章基线的正/逆序主表、逐任务演化曲线与 EWC 正逆序专题对比。
-% 口径（正序）：DeLL* Avg DS 75.67 / Avg SR 53.01 / Multi-Ab 54.52 /
+% 口径（正序）：DeLL Avg DS 75.67 / Avg SR 53.01 / Multi-Ab 54.52 /
 %               FR 15.26 / PFR 18.80 / FT 43.76 / BT 70.40。
-% 口径（逆序）：DeLL* DS 70.09 / SR 42.42 / Multi-Ab 46.59 / FR 19.39 /
+% 口径（逆序）：DeLL DS 70.09 / SR 42.42 / Multi-Ab 46.59 / FR 19.39 /
 %               PFR 16.98 / FT 56.78 / BT 42.23。
 % 参考：[PPT]；[DeLL] Sec.4.2–4.3。
 
-\subsection{核心模块消融实验与分析}
+表~\ref{tab:dell:lifelong} 给出了本文方法与基线模型 TF++ 在五类驾驶能力依次
+流入时的逐任务闭环评测结果。
+% TODO: 在此补充逐任务性能演化分析（各任务上的增益、遗忘发生的位置等）
+
+% 表 4.1 结构参照 [DeLL] Table 1，版式（三线表、加粗首末横线、竖线断口）与表 2.1 一致
+\begin{table}[!ht]
+  \centering
+  \caption{Bench2Drive 上驾驶任务流的持续学习结果}
+  \label{tab:dell:lifelong}
+  \begin{threeparttable}
+    \setlength{\tabcolsep}{4.5pt}
+    \begin{tabular}{Z|ZZ|ZZZZZ|Z}
+      \toprule
+      \multicolumn{1}{c|}{\multirow{2}*{After Task}}
+        & \multicolumn{2}{c|}{Overall(\%) $\uparrow$}
+        & \multicolumn{6}{c}{Ability(\%) $\uparrow$} \\
+      \cmidrule(lr){2-3} \cmidrule(lr){4-9}
+      \multicolumn{1}{c|}{}
+        & DS & SR & Merge & Overtake & EmgBrake & GiveWay & TSign & Multi-Ab Mean \\
+      \midrule
+      \multirow{2}*{1(EmgBrake)}
+        & 75.89 & 53.18 & 62.50 &  8.89 & 40.00 & 50.00 & 70.00 & 46.28 \\
+        & 79.88 & 56.82 & 43.75 & 20.00 & 90.00 & 50.00 & 79.47 & 56.64 \\ \cmidrule(lr){2-9}
+      \multirow{2}*{2(Tsign)}
+        & 74.31 & 52.27 & 42.50 & 15.56 & 83.33 & 50.00 & 78.42 & 53.69 \\
+        & 77.24 & 55.91 & 52.50 & 15.56 & 80.00 & 50.00 & 82.11 & 56.03 \\ \cmidrule(lr){2-9}
+      \multirow{2}*{3(Merge)}
+        & 72.57 & 48.18 & 53.75 & 11.11 & 51.67 & 50.00 & 74.74 & 48.25 \\
+        & 75.26 & 53.18 & 55.00 & 17.76 & 68.33 & 50.00 & 77.89 & 53.80 \\ \cmidrule(lr){2-9}
+      \multirow{2}*{4(Overtake)}
+        & 69.12 & 39.09 & 37.50 & 46.67 & 21.67 & 50.00 & 57.37 & 42.64 \\
+        & 72.09 & 45.00 & 42.50 & 40.00 & 41.67 & 50.00 & 65.26 & 47.89 \\ \cmidrule(lr){2-9}
+      \multirow{2}*{5(GiveWay)}
+        & 60.89 & 30.00 & 35.00 &  8.89 & 26.67 & 50.00 & 55.79 & 35.27 \\
+        & 68.97 & 42.73 & 36.25 & 22.22 & 51.67 & 50.00 & 70.00 & 46.03 \\
+      \midrule
+      \multicolumn{1}{c|}{\multirow{4}*{Lifelong Metrics}}
+        & \multicolumn{2}{c|}{Vert. Metrics $\downarrow$}
+        & \multicolumn{2}{c|}{Hori. Metrics $\uparrow$}
+        & \multicolumn{4}{c}{Overall Metrics $\uparrow$} \\
+      \cmidrule(lr){2-9}
+      \multicolumn{1}{c|}{}
+        & FR & PFR & FT & \multicolumn{1}{>{\zihao{-5}}c|}{BT}
+        & Avg DS & Avg SR & \multicolumn{2}{c}{Avg Multi-Ab SR} \\
+      \cmidrule(lr){2-9}
+      \multicolumn{1}{c|}{}
+        & 44.50 & 40.25 & 41.11 & \multicolumn{1}{>{\zihao{-5}}c|}{52.83}
+        & 70.55 & 44.54 & \multicolumn{2}{c}{45.23} \\
+      \multicolumn{1}{c|}{}
+        & \textbf{33.97} & \textbf{29.80} & \textbf{42.88}
+        & \multicolumn{1}{>{\zihao{-5}}c|}{\textbf{79.63}}
+        & \textbf{74.69} & \textbf{50.73} & \multicolumn{2}{c}{\textbf{52.08}} \\
+      \bottomrule
+    \end{tabular}
+    \begin{tablenotes}
+      \footnotesize
+      \item 注：每组两行数据中，上一行为基线模型 TF++ 的结果，下一行为本文方法 DeLL 的结果；
+        加粗表示持续学习指标的最优结果。
+    \end{tablenotes}
+  \end{threeparttable}
+\end{table}
+
+\subsection{消融实验与分析}
 \label{sec:dell:exp:ablation}
-% 写作要点：正序 8 组消融 + 同一 DeLL 架构下专门对比
+% 写作要点：8 组正序消融 + 同一 DeLL 架构下专门对比
 %           「DeLL w/o A3D / DeLL + 固定权重蒸馏（LwF 变体） / DeLL + A3D」在正逆序下的表现，
 %           凸显 A3D 克服弱教师误导的优势。
+% 排版约定：消融表内 Full Model 与各行 w/o xxx 之间不加横线（与表 2.4 保持一致），
+%           仅在与基线模型分组时才用 \midrule。
 % 口径（正序）：w/o ET Dec. 73.00；w/o FFEM 72.98；w/o TFEM 73.63；
 %               w/o A3D 74.69（FR 33.97, BT 61.99）；w/ random query 53.31；
 %               w/ fixed-size space 74.24（FR 40.05）；Full Model 75.67（FR 15.26）。
 % 口径（固定权重蒸馏）：正序 75.65 / SR 52.66 / FR 26.83 / PFR 25.85 / BT 70.38；
-%                       逆序 63.47 / SR 32.68 / FT 31.00（弱教师生硬对齐导致崩盘）。
-% 参考：[PPT]；[DeLL] Sec.4.4；[杜博] 6.6.3。
+%                       逆序 63.49 / SR 32.68 / FT 31.00（弱教师生硬对齐导致崩盘）。
+% 参考：[PPT]；[DeLL] Sec.4.4；[杜博] 6.6.3；数据以 materials/chap4结果一览.xlsx 为准。
 
-\subsection{知识空间演化与在线推理效率分析}
+表~\ref{tab:dell:ablation} 在正序任务流下对 DeLL 的各核心模块进行了逐项移除实验，
+表~\ref{tab:dell:lwf} 则在同一概率解码架构下对比了固定权重蒸馏与自适应蒸馏。
+% TODO: 在此补充消融分析（各模块对 FR/PFR/BT 的贡献差异、随机查询与固定规模知识空间的退化），
+%       以及 A3D 相对固定权重蒸馏在逆序下维持可塑性的结论。
+
+% 表 4.2 数据取自 materials/chap4结果一览.xlsx「消融」块；
+% 消融表内 Full Model 与各行之间不加横线，仅在与基线模型分组处用 \midrule
+\begin{table}[!ht]
+  \centering
+  \caption{正序任务流下的消融实验结果}
+  \label{tab:dell:ablation}
+  \begin{threeparttable}
+    \setlength{\tabcolsep}{4.5pt}
+    \begin{tabular}{Z|ZZZ|ZZ|ZZ}
+      \toprule
+      \multirow{2}*{Method}
+        & \multicolumn{3}{c|}{Overall Metrics(\%) $\uparrow$}
+        & \multicolumn{2}{c|}{Vert. Metrics(\%) $\downarrow$}
+        & \multicolumn{2}{c}{Hori. Metrics(\%) $\uparrow$} \\
+      \cmidrule(lr){2-4} \cmidrule(lr){5-6} \cmidrule(lr){7-8}
+      & Avg DS & Avg SR & Avg Multi-Ab SR & FR & PFR & FT & BT \\
+      \midrule
+      Baseline (TF++)     & 70.55 & 44.54 & 45.23 & 44.50 & 40.25 & 41.11 & 52.83 \\
+      \midrule
+      w/o ET Dec.         & 73.00 & 49.37 & 49.75 & 39.60 & 36.31 & 36.59 & 63.24 \\
+      w/o FFEM            & 72.98 & 49.05 & 50.68 & 37.33 & 34.38 & 40.92 & 59.45 \\
+      w/o TFEM            & 73.63 & 49.64 & 50.50 & 36.73 & 34.08 & 42.98 & 60.59 \\
+      w/o A3D loss        & 74.69 & 50.73 & 52.08 & 33.97 & 29.80 & 42.88 & 61.99 \\
+      w/ random query     & 53.31 & 24.40 & 28.97 & 37.87 & 37.23 & 26.14 & 30.60 \\
+      w/ fixed-size space & 74.24 & 50.04 & 50.91 & 40.05 & 35.96 & 42.01 & 63.02 \\
+      Full Model          & \textbf{75.67} & \textbf{53.01} & \textbf{54.52}
+                          & \textbf{15.26} & \textbf{18.80} & \textbf{43.76} & \textbf{70.40} \\
+      \bottomrule
+    \end{tabular}
+    \begin{tablenotes}
+      \footnotesize
+      \item 注：粗体表示最优结果。
+    \end{tablenotes}
+  \end{threeparttable}
+\end{table}
+
+% 表 4.3 数据取自 materials/chap4结果一览.xlsx「消融-单挑LwF」正序/逆序块
+\begin{table}[!ht]
+  \centering
+  \caption{固定权重蒸馏与自适应蒸馏在正逆序任务流下的对比}
+  \label{tab:dell:lwf}
+  \begin{threeparttable}
+    \setlength{\tabcolsep}{6pt}
+    \begin{tabular}{Z|ZZZ|ZZ|ZZ}
+      \toprule
+      \multirow{2}*{Method}
+        & \multicolumn{3}{c|}{Overall Metrics(\%) $\uparrow$}
+        & \multicolumn{2}{c|}{Vert. Metrics(\%) $\downarrow$}
+        & \multicolumn{2}{c}{Hori. Metrics(\%) $\uparrow$} \\
+      \cmidrule(lr){2-4} \cmidrule(lr){5-6} \cmidrule(lr){7-8}
+      & Avg DS & Avg SR & Avg Multi-Ab SR & FR & PFR & FT & BT \\
+      \midrule
+      \multicolumn{8}{>{\zihao{-5}}c}{(a) 正序任务流} \\
+      TF++        & 70.55 & 44.54 & 45.23 & 44.50 & 40.25 & \underline{41.11} & 52.83 \\
+      LwF         & \underline{75.65} & \underline{52.66} & \underline{53.29}
+                  & \underline{26.83} & \underline{25.85} & 40.15 & \underline{70.38} \\
+      DeLL (Ours) & \textbf{75.67} & \textbf{53.01} & \textbf{54.52}
+                  & \textbf{15.26} & \textbf{18.80} & \textbf{43.76} & \textbf{70.40} \\
+      \midrule
+      \multicolumn{8}{>{\zihao{-5}}c}{(b) 逆序任务流} \\
+      TF++        & \underline{64.84} & \underline{35.45} & \underline{39.11}
+                  & 23.34 & 29.12 & \underline{36.93} & \underline{41.22} \\
+      LwF         & 63.49 & 32.68 & 36.62 & \textbf{14.27} & \underline{18.42} & 31.00 & 40.83 \\
+      DeLL (Ours) & \textbf{70.09} & \textbf{42.42} & \textbf{46.59}
+                  & \underline{19.39} & \textbf{16.98} & \textbf{56.78} & \textbf{42.23} \\
+      \bottomrule
+    \end{tabular}
+    \begin{tablenotes}
+      \footnotesize
+      \item 注：粗体表示最优结果，下划线表示次优结果。
+    \end{tablenotes}
+  \end{threeparttable}
+\end{table}
+
+\subsection{知识空间演化与推理效率分析}
 \label{sec:dell:exp:efficiency}
 % 写作要点：展示 5 个任务推理延迟、显存占用与 FKS/TKS 总簇数演化统计，
 %           并承接 TKS 轨迹先验分布与 FKS 高维特征 t-SNE 聚类演化可视化。
 % 口径：推理耗时 25.25–26.89 ms，显存 1666.11–1674.53 MB，
 %       总簇数 102 → 120 → 121 → 122 → 123。
-% 参考：[PPT] 效率表与知识空间变化图；[DeLL] Sec.4.2 与 Fig.4；[中期] 图 2-6。
+% 参考：[PPT] 效率表与知识空间变化图；[DeLL] Sec.4.2 与 Fig.4；[中期] 图 2-6；
+%       数据以 materials/chap4结果一览.xlsx「推理效率 正序」块为准。
+
+表~\ref{tab:dell:efficiency} 统计了正序任务流下逐任务学习完成后的单帧推理耗时、
+显存占用与知识空间总簇数。
+% TODO: 在此补充簇数演化（102 → 120 → 121 → 122 → 123）与推理开销基本恒定的分析，
+%       并接入 FKS/TKS 的 t-SNE 聚类演化可视化。
+
+% 表 4.4 数据取自 materials/chap4结果一览.xlsx「推理效率 正序」块
+\begin{table}[!ht]
+  \centering
+  \caption{持续学习过程中的推理效率与知识空间簇数统计}
+  \label{tab:dell:efficiency}
+  \begin{threeparttable}
+    \setlength{\tabcolsep}{10pt}
+    \begin{tabular}{Z|ZZZ}
+      \toprule
+      Task        & Inference Speed (ms) & GPU (MB) & Cluster Number \\
+      \midrule
+      1(EmgBrake) & 25.25 & 1666.11 & 102 \\
+      2(Tsign)    & 26.76 & 1674.40 & 120 \\
+      3(Merge)    & 26.13 & 1674.46 & 121 \\
+      4(Overtake) & 26.89 & 1674.50 & 122 \\
+      5(GiveWay)  & 26.20 & 1674.53 & 123 \\
+      \bottomrule
+    \end{tabular}
+    \begin{tablenotes}
+      \footnotesize
+      \item 注：簇数为隐式特征知识空间与显式轨迹知识空间的簇数之和。
+    \end{tablenotes}
+  \end{threeparttable}
+\end{table}
 
 \subsection{全量数据训练性能评估与架构消融分析}
 \label{sec:dell:exp:fulldata}
 % 写作要点：Bench2Drive 全量 14 方法 SOTA 主表与 3 行全量消融，
 %           说明为持续学习设计的架构在静态全量设定下同样增益表征能力。
 % 口径：DeLL 全量 DS 86.86 / SR 68.63 / Multi-Ab Mean 68.90；
-%       w/o FEM 83.39（Mean 64.90）；w/o TF Dec. 86.66（SR 71.36 / Mean 65.50）。
-% 参考：[PPT]；[DeLL] Table 3；[杜博] 表 6.2 / 6.5。
+%       w/o FEM 83.39（Mean 64.90）；w/o ET Dec. 86.66（SR 71.36 / Mean 65.50）。
+% 参考：[PPT]；[DeLL] Table 3；[杜博] 表 6.2 / 6.5；数据以 materials/chap4结果一览.xlsx 为准。
+
+表~\ref{tab:dell:fulldata} 在 Bench2Drive 全量数据设定下与 13 种端到端自动驾驶
+方法进行了对比，表~\ref{tab:dell:fulldata-ablation} 进一步给出了全量设定下的架构消融结果。
+% TODO: 在此补充全量设定下的性能分析，以及全量消融（w/o FEM、w/o ET Dec.）的结论
+
+% 表 4.2 结构参照 [DeLL] Table 3 与 [杜博] 表 6.2，版式与表 2.1 一致
+\begin{table}[!ht]
+  \centering
+  \caption{端到端自动驾驶方法在 Bench2Drive 上的全量数据测试结果}
+  \label{tab:dell:fulldata}
+  \begin{threeparttable}
+    \setlength{\tabcolsep}{6.7pt}
+    \begin{tabular}{Z|ZZ|ZZZZZ|Z}
+        \toprule
+        \multirow{2}*{Method} & \multicolumn{2}{c|}{Overall(\%) $\uparrow$}
+          & \multicolumn{6}{c}{Ability(\%) $\uparrow$} \\
+        \cmidrule(lr){2-3} \cmidrule(lr){4-9}
+        & DS & SR & Merge & Overtake & EmgBrake & GiveWay & TSign & Mean \\
+        \midrule
+        AD-MLP            & 18.05 &  0.00 &  0.00 &  0.00 &  0.00 &  0.00 &  4.35 &  0.87 \\
+        TCP               & 40.70 & 15.00 & 16.18 & 20.00 & 20.00 & 10.00 &  6.99 & 14.63 \\
+        VAD               & 42.35 & 15.00 &  8.11 & 24.44 & 18.64 & 20.00 & 19.15 & 18.07 \\
+        UniAD             & 45.81 & 16.36 & 14.10 & 17.78 & 21.67 & 10.00 & 14.21 & 15.55 \\
+        ThinkTwice        & 62.44 & 31.23 & 27.38 & 18.42 & 35.82 & 50.00 & 54.23 & 37.17 \\
+        DriveTransformer  & 63.46 & 35.01 & 17.57 & 35.00 & 48.36 & 40.00 & 52.10 & 38.60 \\
+        DriveAdapter      & 64.22 & 33.08 & 28.82 & 26.38 & 48.76 & 50.00 & 56.43 & 42.08 \\
+        DiffAD            & 67.92 & 38.64 & 30.00 & 35.55 & 46.66 & 40.00 & 46.32 & 38.79 \\
+        DriveMoE          & 74.22 & 48.64 & 34.67 & 40.00 & 65.45 & 40.00 & 59.44 & 47.91 \\
+        ORION             & 77.74 & 54.62 & 25.00 & 71.11 & 78.33 & 30.00 & 69.00 & 54.72 \\
+        Transfuser++      & 84.21 & 67.27 & \underline{58.75} & 57.77 & \underline{83.33}
+          & 40.00 & \underline{82.11} & 64.39 \\
+        SimLingo          & 85.07 & 67.27 & 54.01 & 57.04 & \textbf{88.33}
+          & \underline{53.33} & \textbf{82.45} & \underline{67.03} \\
+        HiP-AD            & \underline{86.77} & \textbf{69.09} & 50.00 & \textbf{84.44}
+          & \underline{83.33} & 40.00 & 72.10 & 65.98 \\
+        \midrule
+        DeLL (Ours)      & \textbf{86.86} & \underline{68.63} & \textbf{61.25}
+          & \underline{62.22} & 80.00 & \textbf{60.00} & 81.05 & \textbf{68.90} \\
+        \bottomrule
+    \end{tabular}
+    \begin{tablenotes}
+      \footnotesize
+      \item 注：粗体表示最优结果，下划线表示次优结果。
+    \end{tablenotes}
+  \end{threeparttable}
+\end{table}
+
+% 表 4.6 数据取自 materials/chap4结果一览.xlsx「全量学习 消融」块；消融表不加 \midrule 分隔
+\begin{table}[!ht]
+  \centering
+  \caption{全量数据训练下的消融实验结果}
+  \label{tab:dell:fulldata-ablation}
+  \begin{threeparttable}
+    \setlength{\tabcolsep}{10pt}
+    \begin{tabular}{Z|ZZZZZ}
+      \toprule
+      Method      & DS $\uparrow$ & RC $\uparrow$ & IS $\uparrow$
+                  & SR $\uparrow$ & Multi-Ab Mean $\uparrow$ \\
+      \midrule
+      w/o FEM     & 83.39 & 95.17 & 0.87 & 64.55 & 64.90 \\
+      w/o ET Dec. & \underline{86.66} & \underline{97.24} & \textbf{0.89}
+                  & \textbf{71.36} & \underline{65.50} \\
+      Full Model  & \textbf{86.86} & \textbf{98.25} & \underline{0.88}
+                  & \underline{68.63} & \textbf{68.90} \\
+      \bottomrule
+    \end{tabular}
+    \begin{tablenotes}
+      \footnotesize
+      \item 注：粗体表示最优结果，下划线表示次优结果。
+    \end{tablenotes}
+  \end{threeparttable}
+\end{table}
 
 \subsection{持续学习案例可视化分析}
 \label{sec:dell:exp:cases}
@@ -155,5 +401,5 @@
 
 \section{本章小结}
 \label{sec:dell:summary}
-% 写作要点：总结 DeLL* 方法体系与正/逆序、全量三类验证结论。
+% 写作要点：总结 DeLL 方法体系与正/逆序、全量三类验证结论。
 % 参考：[DeLL] Sec.5；[杜博] 6.7。
