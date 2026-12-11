@@ -8,50 +8,198 @@
 
 \section{引言}
 \label{sec:bev:intro}
-% 写作要点：微缩版导论——端到端背景、黑盒与空间表征挑战、现有方法局限、
-%           BEVDrive-E2E 整体架构思路与核心实验结论。
-% 参考：[BEVDrive] Sec.I；[杜博] 5.1。
+端到端自动驾驶将感知、预测与规划统一到同一个可微网络中，由传感器输入直接映射为
+车辆控制指令，避免了模块化架构中接口信息损失与误差逐级累积的问题，目前已成为主流的
+技术路线\cite{hu2023planning,jiang2023vad}。但高容量网络同时带来了决策过程不可审计的
+问题：模型在隐空间中完成特征抽象与行为推理，中间状态缺乏明确的物理含义，一旦发生失效，
+难以判断究竟是感知遗漏、场景理解偏差还是规划策略失当，这构成了端到端方案在实车上
+落地的主要障碍。
+
+一种可行的缓解方式是在网络内部显式构造一个与物理世界坐标一致的中层表征，使模型的
+中间推理结果可被直接读取。鸟瞰图（Bird's Eye View，BEV）满足这一要求：它把多视角图像
+与激光雷达点云统一投影到自车坐标系下的水平平面，不存在透视投影带来的遮挡与尺度歧义，
+并且与下游轨迹规划所使用的坐标定义天然对齐\cite{li2023delving,ma2024vision}。若强制网络
+在该空间中输出语义分割与目标检测结果，模型的推理过程就具备了可读性，决策依据也能够
+被人工审查。
+
+基于这一思路，本章提出基于 BEV 表征的可解释端到端驾驶方法 BEVDrive-E2E，其总体架构
+如图~\ref{fig:bev:overview} 所示，由网络骨干、混合 BEV 融合模块（Hybrid BEV Fusion
+Module，HBFM）、BEV 感知头与规划头四部分组成。图像与点云分别经卷积骨干提取多尺度特征，
+在 BEV 空间完成初步对齐后由 HBFM 中的自注意力与特征金字塔网络进行全局与局部的双向聚合；
+感知头以语义分割与目标检测两个分支并行解码，输出一张紧凑的统一语义 BEV 地图；规划头
+以可学习的路点查询与目标速度查询作为输入，通过 Transformer 解码器的交叉注意力自回归地
+输出未来航点与目标速度，最终由纵横向解耦的 PID 控制器转换为方向盘转角与油门指令。为充分
+发挥显式感知监督的作用，训练采用感知预训练与端到端联合微调两阶段策略。
+
+在 Bench2Drive 基准上，该方法的驾驶得分与成功率分别达到 87.09\% 与 71.36\%，多能力
+平均成功率为 67.60\%，均优于参比的 13 种端到端方法；在 CARLA L1.0 的 Town05 Long 与
+Longest6 两个测试集上，驾驶得分分别为 67.5 与 76.7，违规惩罚分均为 0.91，表明其性能
+提升主要来自底层安全性的改善而非激进的路线完成策略。DEV10 上的消融实验与五类驾驶能力
+的案例可视化进一步说明，显式 BEV 语义表征对定位模型失效原因具有直接帮助。
+
+% 图 2.1 参照 [BEVDrive] Fig.2
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=0.98\textwidth]{chap2/model.pdf}
+  \caption{本文所提出的 BEVDrive-E2E 的总体架构图}
+  \label{fig:bev:overview}
+\end{figure}
 
 \section{端到端表征瓶颈与问题建模}
 \label{sec:bev:analysis}
-% 写作要点：本节不拆三级标题，行文严格「先动机、再建模」。
-% 前半部分用加粗序号 (1)–(3) 建立三项现有不足与后续核心模块的一一对应：
-%   (1) 多尺度 BEV 特征融合与利用不足
-%         → 2.3.2 HBFM，提升小目标/远距目标分割 IoU 与 DEV10 驾驶得分；
-%   (2) 隐式黑盒与碎片化辅助任务导致可解释性不足
-%         → 2.3.3 统一语义 BEV 地图与 2.5 两阶段训练，
-%           提升安全分 IS、降低碰撞率并支持失效归因；
-%   (3) 全局池化破坏空间拓扑且单模态回归存在路径歧义
-%         → 2.4.1 自回归规划头与 2.4.2 目标速度预测，
-%           提升综合 DS/SR/Multi-Ab 并消除路口航点歧义。
-% 术语避歧义提示：首次出现时区分「视觉—点云多模态空间表征（多传感器模态）」
-%   与「轨迹规划的多模态分布歧义（多峰意图）」。
-% 后半部分再给出模仿学习到行为克隆的三步形式化建模、输入输出与优化目标定义，
-%   顺势接入 2.3。
-% 参考：[BEVDrive] Sec.I 与 Sec.III-A 式 (1)–(3)；[杜博] 5.2–5.4。
+端到端表征的可解释性不足并非单一环节的问题。本节从特征融合、中间表征与规划解码三个
+环节归纳现有方法的不足，并在后半部分给出本章建模所需的符号定义。
+
+（1）多尺度 BEV 特征的融合与利用不足。卷积网络擅长局部细节的聚合，但感受野有限，
+难以建立跨区域的语义关联；Transformer 具备全局建模能力，却容易在计算全连接注意力时
+丢失空间拓扑。仅依赖其中一种结构的融合方案，往往在小目标与远距离目标上出现分割精度
+下降，进而影响下游的安全决策。对应地，本章在 2.3.2 节设计混合 BEV 融合模块，用自注意力
+提供全局增强，再用特征金字塔网络完成局部多尺度聚合。
+
+（2）中间表征隐式化与辅助任务碎片化。多数模型仅以轨迹回归损失监督网络，感知与规划
+之间靠隐式特征直接传递，既无法核查模型是否识别到关键的因果实体，也难以在下游规划失效
+时回溯原因。对应地，本章在 2.3.3 节构建统一的语义 BEV 地图，把语义分割与目标检测在同一个
+BEV 网格上并行解码，使 2.5 节的两阶段训练能够以显式感知监督约束骨干网络。
+
+（3）全局池化破坏空间拓扑，单一回归存在路径歧义。规划头若采用全局平均池化把特征图压成
+一维向量，BEV 网格中像素间的相对方位关系将被彻底破坏，外推远处航点时容易出现轨迹漂移；
+另一方面，路口的合理运动状态往往不止一种，直接以 L1 或 L2 损失回归会使网络输出多个模态
+的平均值。对应地，本章在 2.4.1 节以 Transformer 解码器的交叉注意力替代全局池化，在
+2.4.2 节引入目标速度词元把多峰分布条件化为单峰分布。
+
+需要说明的是，“多模态”一词在本章出现于两处，含义并不相同：在感知部分指视觉与激光
+雷达两种传感器模态，在规划部分指同一场景下多条合理轨迹所构成的分布多峰性。为避免混淆，
+下文分别表述为“视觉—点云多模态”与“轨迹多模态歧义”。
+
+将上述问题形式化。设 $t$ 时刻的观测量为 $s_t$，包含环视图像、点云、自车状态与导航
+指令；策略网络 $\pi_{\theta}$ 由参数 $\theta$ 决定，输出未来 $H$ 个时间步的航点序列
+$\hat{Y}=\{(\hat{x}_{t+1},\hat{y}_{t+1}),\ldots,(\hat{x}_{t+H},\hat{y}_{t+H})\}$ 与目标速度
+$\hat{v}$。在模仿学习的一般设定下，状态分布 $P(s\mid\pi_{\theta})$ 取决于当前策略本身，
+参数优化目标为
+\begin{equation}\label{eq:bev:il}\equcaption{模仿学习的目标函数}
+  \arg\min_{\theta}\;\E_{s\sim P(s\mid\pi_{\theta})}
+  \big[\mathcal{L}\big(\pi^{*}(s),\pi_{\theta}(s)\big)\big],
+\end{equation}
+其中 $\pi^{*}$ 为专家策略。式~\eqref{eq:bev:il} 中的期望依赖于待优化的策略，直接求解
+存在分布偏移。考虑到自动驾驶的专家演示是离线采集的，本章将问题退化为行为克隆：状态与
+动作均由专家分布 $P^{*}$ 给出，于是目标转化为一个监督学习问题，
+\begin{equation}\label{eq:bev:bc}\equcaption{行为克隆的目标函数}
+  \arg\min_{\theta}\;\E_{(s^{*},a^{*})\sim P^{*}}
+  \big[\mathcal{L}\big(a^{*},\pi_{\theta}(s^{*})\big)\big].
+\end{equation}
+以离散采样时刻 $i$ 表示，式~\eqref{eq:bev:bc} 的经验风险可写为
+\begin{equation}\label{eq:bev:emp}\equcaption{行为克隆的经验风险}
+  \arg\min_{\theta}\;\sum_{i=1}^{N}\mathcal{L}\big(a_i^{*},\pi_{\theta}(s_i^{*})\big),
+\end{equation}
+其中 $N$ 为训练样本数，$a_i^{*}$ 为第 $i$ 个样本的专家动作，本章取航点坐标与目标速度。
+式~\eqref{eq:bev:emp} 是后续各模块共同的优化目标，其差异体现在网络结构对 $\pi_{\theta}$
+的构造方式以及损失项 $\mathcal{L}$ 的具体分解上。
+
+图~\ref{fig:bev:intro} 给出了一个典型的左转路口场景：交通灯为红灯，且存在一辆抢行闯红灯
+的车辆。若模型仅在隐空间中完成推理，这类场景的失效原因无法被直接观察；而将中间特征解码
+到 BEV 空间后，模型是否正确识别了信号灯状态与前车行为，可以由图中的语义地图直接读出，
+这正是本章引入显式 BEV 表征的出发点。
+
+% 图 2.2 参照 [BEVDrive] Fig.1
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=0.5\textwidth]{chap2/intro.pdf}
+  \caption{基于 BEV 感知的可解释驾驶示意图}
+  \label{fig:bev:intro}
+\end{figure}
 
 \section{多模态BEV特征融合与场景语义感知}
 \label{sec:bev:fusion}
 
 \subsection{图像与点云特征提取及空间对齐}
 \label{sec:bev:fusion:alignment}
-% 写作要点：略写，控制在 1–1.5 页（非创新前置对齐模块）。
-%           双分支 RegNetY 提取 RGB 与展平 LiDAR 多尺度特征，
-%           直接引用 LSS / DVT 既有成熟视角转换范式完成对齐得到 {F_i}，
-%           不展开 DVT 的骨干与实例分割头细节。
-% 参考：[BEVDrive] Sec.III-B；[杜博] 5.3.1。
+自动驾驶的感知系统同时依赖相机与激光雷达，但二者所处的数据域存在本质差异：相机
+提供高分辨率、纹理丰富而缺乏显式深度的图像，激光雷达则给出精确但稀疏无序的三维点云。
+若直接把未做视角转换的图像特征与点云投影特征送入跨域注意力融合，两种视图在空间拓扑上
+并不匹配，物体的物理尺寸比例与距离度量容易被破坏，对远距离小目标尤为不利。
+
+为使两种模态在同一物理坐标系下交互，本节将视觉信息统一映射到三维自车坐标系。环视
+图像首先由 RegNetY 骨干网络\cite{radosavovic2020designing} 提取出 1/4、1/8、1/16、1/32
+四个尺度的二维特征。随后借鉴 Lift-Splat-Shoot 的隐式深度估计范式\cite{philion2020lift}
+与双分支视角转换的解耦思想\cite{du2024dvt}，网络对二维特征图上的每个像素预测一个离散
+深度概率分布，将其与像素特征做外积，把二维特征提升到包含深度的三维视锥空间中；再依据
+标定的相机内外参，将视锥内的特征点拍平并体素池化到预先划分的 BEV 网格上。考虑到平坦
+区域（如可行驶路面）与非平坦区域（如车辆、行人）在透视畸变程度上的差异，转换过程中对
+后者施加深度感知加权，以抑制远距离深度模糊带来的投影误差。
+
+激光雷达一侧，三维点云先经体素化，再沿高度维展平为二维伪图像，同样由 RegNetY 骨干网络
+提取多尺度特征。由于图像特征已被映射到相同的 BEV 坐标系，两种模态在水平面上实现了像素级
+对齐。对齐在初始阶段以逐元素相加完成，得到多尺度融合特征集合
+$\{\vec{F}_i \mid i=\tfrac{1}{4},\tfrac{1}{8},\tfrac{1}{16},\tfrac{1}{32}\}$，
+为后续的深度交互提供几何基础。这一阶段不作为本章的创新点，故仅作必要说明。
 
 \subsection{基于混合架构的多尺度BEV特征融合}
 \label{sec:bev:fusion:hbfm}
-% 写作要点：HBFM——余弦位置编码、自注意力全局增强与 6 层改进型双向 FPN 局部聚合。
-% 参考：[BEVDrive] Sec.III-C 式 (4)–(6) 与 Fig.2；[杜博] 5.3.2、3.3.1（BiFPN 拓扑与图 3.4）。
-% 消融对应：w/o HBFM。
+多模态特征完成初步对齐后，还需要进一步交互与聚合。卷积网络依靠局部感受野与滑动窗口
+机制，擅长捕获边缘、形状等高频细节，并保持空间平移不变性；Transformer 的自注意力机制
+则能突破感受野限制，在任意距离之间建立全局依赖。二者的能力互补，据此本节设计混合 BEV
+融合模块，先用自注意力做全局增强，再用特征金字塔网络完成多尺度的局部聚合。
+
+设对齐后的多尺度特征为 $\{\vec{F}_i\}$。为避免全连接注意力在计算中丢失空间拓扑，
+网络先将每个尺度的特征与对应分辨率的二维余弦位置编码逐元素相加，再在每个尺度上独立
+执行标准自注意力。查询、键与值均由可学习的线性映射矩阵分别投影得到
+\begin{equation}\label{eq:bev:qkv}\equcaption{自注意力的查询、键与值}
+  \vec{Q}_i=\vec{F}_i\mat{M}^{Q}_i,\quad
+  \vec{K}_i=\vec{F}_i\mat{M}^{K}_i,\quad
+  \vec{V}_i=\vec{F}_i\mat{M}^{V}_i,
+\end{equation}
+注意力权重与加权输出为
+\begin{equation}\label{eq:bev:attn}\equcaption{多头自注意力}
+  \mat{A}_i=\mathrm{softmax}\!\left(\frac{\vec{Q}_i\vec{K}_i^{\top}}{\sqrt{d_k}}\right)\vec{V}_i,
+\end{equation}
+其中 $\mat{M}^{Q}_i$、$\mat{M}^{K}_i$、$\mat{M}^{V}_i$ 为第 $i$ 个尺度上的线性映射
+权重矩阵，$d_k$ 为特征通道维度，缩放因子 $\sqrt{d_k}$ 用于避免 softmax 在反向传播时
+进入梯度饱和区。经由式~\eqref{eq:bev:attn}，网络可以在整个 BEV 范围内建立关键元素之间的
+联系，例如把自车所在车道与远处路口的信号灯状态关联起来。增强后的特征由残差连接与多层
+感知机给出
+\begin{equation}\label{eq:bev:aug}\equcaption{自注意力增强特征}
+  \vec{F}^{\mathrm{aug}}_i=\vec{F}_i+\mathrm{MLP}\big(\mat{A}_i\big),
+\end{equation}
+其张量形状与输入 $\vec{F}_i$ 保持一致。
+
+增强后的多尺度特征随后被送入一个变体的特征金字塔网络\cite{lin2017feature}。在级联
+设计中，为增强对远距离与微小目标的感知能力，网络在 1/32 尺度的基础上再作一次空间下采样
+得到 1/64 尺度特征，并以该特征为起点反复执行自上而下与自下而上的双向融合。为使输出
+限定在 1/4 至 1/32 四个尺度上，每个融合层中跳过 1/32 与 1/64 之间的自下而上支路。
+最终由 HBFM 输出多尺度 BEV 特征 $\vec{F}^{\mathrm{bev}}_i$，同时供感知头与规划头使用。
 
 \subsection{统一BEV语义地图构建}
 \label{sec:bev:fusion:map}
-% 写作要点：LSFE / DPC / MC 语义分割解码器 + CenterNet 热力图/尺寸/偏移检测分支联合解码，
-%           形成统一紧凑的语义 BEV 地图。
-% 参考：[BEVDrive] Sec.III-D 与 Fig.3；[杜博] 5.3.3、3.3.5（算子细节与图 3.7）。
+可解释性要求网络在中间层给出具有明确物理含义的状态抽象。BEV 空间无遮挡、物理尺度
+一致，且与下游规划的坐标系天然对齐，因此本节在感知头中放弃纯隐式的特征传递，强制网络
+并行完成高分辨率语义分割与高精度目标检测，在中间层构建一张统一语义 BEV 地图。
+
+语义分割解码器的结构如图~\ref{fig:bev:semantic} 所示，由大尺度特征提取器
+（Large-Scale Feature Extractor，LSFE）、密集预测单元（Dense Prediction Cell，DPC）
+与失配校正模块（Mismatch Correction，MC）三部分级联构成。这样安排的原因是城市场景中
+目标尺度极度不平衡：可行驶区域与车道线覆盖大片网格，而行人、远处信号灯与停车标志往往
+只占数个像素，单一分支难以同时兼顾宏观场景的连贯解析与微小实体的精准提取。其中 LSFE
+采用两组 $3\times3$ 深度可分离卷积，并配以同步原位激活批归一化与 LeakyReLU，以较低的
+计算开销捕获大尺寸目标的宽泛形态\cite{mohan2021efficientps}；DPC 通过级联的空洞卷积
+扩大有效感受野，捕获长程上下文关联\cite{chen2018searching}；MC 则以双线性上采样与
+通道注意力将深层上下文特征与浅层细粒度特征匹配对齐，缓解两者在空间分辨率上的失配
+\cite{mohan2021efficientps}。三者级联后输出一张稠密的 BEV 语义占据图。
+
+并行的检测分支遵循 CenterNet 的热力图检测范式\cite{duan2019centernet}。该分支将物体
+在 BEV 空间中的几何中心投影为二维高斯分布的峰值，每个峰值位置对应一个被检测对象的中心
+坐标；针对每个峰值，解码器同步执行两项回归：其一是尺寸回归，直接预测物体边界框的宽度
+与高度，其二是局部偏移回归，输出一个微小的连续偏移量，用于补偿骨干下采样造成的中心点
+离散化误差。分割与检测两个分支共享同一 BEV 网格，语义类别与实例几何相互约束，既为下游
+规划提供满足物理常识的几何约束，也为人工审查模型的决策依据提供了直接入口。
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=0.72\textwidth]{chap2/semanticHead.png}
+  \caption{BEV 语义分割解码器结构图}
+  \label{fig:bev:semantic}
+\end{figure}
 % 消融对应：w/o BEV Seg.。
 
 \section{自回归轨迹规划与车辆运动控制}
@@ -59,40 +207,157 @@
 
 \subsection{基于Transformer解码器的自回归路点预测}
 \label{sec:bev:planning:decoder}
-% 写作要点：以 transformer 解码器自回归预测序列路点，用交叉注意力替代全局平均池化，
-%           保留二维空间拓扑信息，并对远距路点外推更稳。
-% 参考：[BEVDrive] Sec.III-E；[杜博] 5.4.1。
+规划头需要把二维 BEV 特征转化为一条未来轨迹。此前的规划导向模型通常先用全局平均池化
+把特征图压成一维向量，再送入多层感知机或门控循环单元逐步输出航点。这种做法的缺陷在于，
+池化在降维的同时破坏了 BEV 网格中原本由相机外参与点云投影精确建立的二维空间拓扑，当
+网络需要向较远的未来外推航点时，各特征像素在物理坐标系下的相对方位关系已经丢失，轨迹
+容易出现漂移甚至穿越路沿。
+
+本节改用 Transformer 解码器作为规划头的推理引擎\cite{shao2023safety,yang2024e2e}。
+解码器把多尺度 BEV 特征扁平化为保留位置编码的序列，作为交叉注意力的键与值；查询则是一组
+可学习的嵌入向量，每个向量对应未来一个时间步的航点。在自回归模式下，解码器内部的自注意力
+层学习当前航点与前后航点之间的运动学依赖，使输出轨迹保持平滑并满足车辆的非完整约束；
+交叉注意力层则让每个航点查询回到保持完整空间结构的 BEV 特征图上，检索与该航点未来物理
+位置密切相关的高级感知信息。相较于全局池化，这一结构在曲率变化剧烈的弯道与缺乏车道线
+引导的无保护左转路口上具有更高的空间推理精度，生成轨迹与路面几何的连贯性也更好。
 
 \subsection{消除多模态歧义的目标速度预测}
 \label{sec:bev:planning:speed}
-% 写作要点：在路点查询中引入自车目标速度词元，显式消解路口等场景下的航点多峰歧义。
-% 参考：[BEVDrive] Sec.III-E；[杜博] 5.4.2。
+对于相同的静态路网，专家驾驶员会根据动态实体的变化采取完全不同的驾驶策略。以接近
+十字路口为例，若视野开阔且信号灯为绿灯，专家通常保持车速通过；若信号灯由黄转红或有行人
+从视场盲区横穿，合理动作则是立即制动。同一物理位置存在多种合理运动状态，构成轨迹预测
+任务中的多模态歧义。
+
+若仅以 L1 或 L2 损失直接回归坐标，面对这种发散的分布，网络通常采取折中策略，输出各模态
+轨迹的坐标平均值。在实车上的表现是车辆既不果断通过也不完全停车，而是以不合理的低速在
+路口中央缓慢滑行，容易诱发追尾与侧向冲突。为消除这一歧义，本节在自回归航点查询序列中
+额外嵌入一个目标速度词元，它与航点查询一并进入解码器，并在多头注意力中与表征空间位置的
+航点查询交换信息。解码输出阶段，除预测二维航点坐标外，另由一个多层感知机构成的分类器
+依据该词元显式预测未来的离散目标速度及其置信度。
+
+这一设计的实质是在二维空间轨迹之外引入一个独立的一维意图变量，如意图刹停、意图低速
+跟随或意图巡航。当意图在解码初期被显式确定后，原本发散的空间轨迹分布在条件概率作用下
+坍缩为确定的单峰分布，模型在复杂交互场景中的策略犹豫与路口死锁现象随之减少。
 
 \subsection{纵横向解耦的PID控制器}
 \label{sec:bev:planning:pid}
-% 写作要点：前瞻级联的横纵向解耦控制——横向 PID 由当前速度确定前视路点索引
-%           并跟踪期望航向角；纵向 PID 依据当前速度、目标速度与制动标志输出油门；
-%           输出限幅 [-1, 1]。
-% 参考：[BEVDrive] Sec.III-E 与 Fig.4；[杜博] 5.4.3 式 (5.4)–(5.7) 与图 5.4。
+规划头输出的是航点序列 $W=\{p_1,p_2,\ldots,p_N\}$ 与标量目标速度 $v_{\mathrm{target}}$，
+还需将其转换为方向盘的归一化转角、油门与制动指令。若直接用神经网络回归控制量，输出往往
+抖动且不平滑，因此本节设计前瞻级联 PID 控制器完成这一映射，其算法流程如
+图~\ref{fig:bev:pid} 所示。控制器在结构上将横向与纵向完全解耦，以便分别整定参数。
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[height=0.45\textheight]{chap2/PID_new.pdf}
+  \caption{前瞻级联 PID 控制器算法流程图}
+  \label{fig:bev:pid}
+\end{figure}
+
+
+横向控制负责路径循迹，采用自适应前瞻点追踪策略。每一控制周期读取当前车速
+$v_{\mathrm{current}}$，按线性函数计算前瞻距离，并在航点序列中检索出对应的前瞻点索引
+$n_{\mathrm{lookahead}}$。设自车当前位置为 $p$，前瞻点与当前位姿的二维偏差向量及其
+分量分别为
+\begin{equation}\label{eq:bev:dp}\equcaption{前瞻点与自车位置的偏差向量}
+  \vec{d}_p=W[n_{\mathrm{lookahead}}]-p=\big[\,d_{px},\;d_{py}\,\big]^{\top},
+\end{equation}
+则驶向该前瞻点所需的期望航向角由反正切函数给出
+\begin{equation}\label{eq:bev:hdesire}\equcaption{期望航向角}
+  h_{\mathrm{desire}}=\arctan\!\big(d_{px},\,d_{py}\big).
+\end{equation}
+结合惯性测量单元输出的当前航向角 $h$，航向误差按取模运算计算，以避免角度跨越参考基准
+时出现 $360^{\circ}$ 跳变
+\begin{equation}\label{eq:bev:herror}\equcaption{航向跟踪误差}
+  h_{\mathrm{error}}=\big(h_{\mathrm{desire}}-h\big)\bmod 2\pi .
+\end{equation}
+为抑制感知与规划环节的高频噪声引起的方向盘抖动，误差在进入控制律之前先通过滑动窗口
+$\mathrm{SW}(\cdot)$ 作时序平滑，随后由经典 PID 控制律得到转向指令，并强制截断在
+线控接口允许的 $[-1,1]$ 范围内，
+\begin{equation}\label{eq:bev:steer}\equcaption{横向转向指令}
+  \mathrm{Steer}=\mathrm{clip}\Big(\mathrm{PID}\big(\mathrm{SW}(h_{\mathrm{error}})\big)\Big).
+\end{equation}
+
+纵向控制独立于横向轨迹，其目标是追踪目标速度。速度偏差定义为
+$v_{\mathrm{error}}=v_{\mathrm{target}}-v_{\mathrm{current}}$。控制逻辑按条件分支执行：
+当规划层下发的制动标志被激活，或速度偏差超过预设的负向阈值而需要紧急减速时，油门开度
+直接置零并输出最大制动；处于正常巡航或加速状态时，将速度偏差送入纵向 PID 环节平滑输出
+油门指令，
+\begin{equation}\label{eq:bev:throttle}\equcaption{纵向油门指令}
+  \mathrm{Throttle}=\mathrm{PID}\big(v_{\mathrm{error}}\big).
+\end{equation}
+
+将几何轨迹的生成与底层动力学的追踪在横、纵两个维度上解耦，一方面使两组 PID 参数可以
+分别整定，另一方面保留了闭环反馈对地面摩擦变化与外部扰动的自我修正能力，实车执行时的
+平顺性与乘坐舒适度因此得到改善。
 
 \section{两阶段训练策略与多任务损失函数设计}
 \label{sec:bev:training}
-% 写作要点：第一阶段仅用 BEV 感知损失预训练骨干与 HBFM；
-%           第二阶段端到端联合微调，总损失为分割 + 检测 + 路点 + 目标速度四项之和。
-% 参考：[BEVDrive] Sec.III-F / IV-D 式 (7)；[杜博] 5.5 式 (5.8)–(5.9)。
+模型的计算图较深，若从随机初始化直接进行多任务联合训练，梯度在回传至骨干与融合模块时
+已显著衰减；同时感知与规划两个目标的梯度方向并不总是一致，容易出现负迁移。为此本章采用
+两阶段训练策略，先建立几何与语义先验，再学习驾驶策略。
+
+第一阶段为感知表征预训练。该阶段切断计算图中通往规划头与控制模块的反向传播路径，优化
+范围限定在骨干网络、HBFM 与 BEV 感知头。训练目标仅包含感知重构损失
+\begin{equation}\label{eq:bev:loss1}\equcaption{第一阶段的感知预训练损失}
+  \mathcal{L}_{\mathrm{stage1}}=\mathcal{L}_{\mathrm{sem}}+\mathcal{L}_{\mathrm{det}},
+\end{equation}
+其中语义分割损失 $\mathcal{L}_{\mathrm{sem}}$ 为逐像素的交叉熵，用于约束可行驶区域、
+人行横道与车道线等静态地物的类别概率；检测损失 $\mathcal{L}_{\mathrm{det}}$ 沿用
+CenterNet 的监督方式，由热力图损失、尺寸回归损失与偏移回归损失按权重相加构成，热力图
+部分采用改进的 Focal Loss 以缓解正负样本的极端不平衡。该阶段的作用是强制骨干网络在
+特征抽象时保留空间结构与实体语义边界。
+
+第二阶段为端到端联合微调。此时解锁 Transformer 解码器、目标速度分类器与规划头的全部
+参数，以专家演示数据执行全图的行为克隆。总损失扩展为四项之和
+\begin{equation}\label{eq:bev:loss2}\equcaption{第二阶段的端到端联合损失}
+  \mathcal{L}_{\mathrm{total}}=\mathcal{L}_{\mathrm{sem}}+\mathcal{L}_{\mathrm{det}}
+  +\mathcal{L}_{\mathrm{wp}}+\mathcal{L}_{\mathrm{speed}},
+\end{equation}
+新增的航点损失 $\mathcal{L}_{\mathrm{wp}}$ 衡量预测航点序列与专家轨迹之间的坐标偏差，
+采用 L1 形式以降低演示数据中偶发异常值对梯度的影响；目标速度损失
+$\mathcal{L}_{\mathrm{speed}}$ 为交叉熵，用于监督速度分类器输出的离散意图分布。两阶段
+共同作用，使网络在保持高质量显式感知的同时习得稳定的驾驶策略。
 
 \section{实验结果与分析}
 \label{sec:bev:experiments}
 
 \subsection{仿真环境、数据集与评价指标}
 \label{sec:bev:exp:setup}
-% 写作要点：Town05 Long、Longest6、Bench2Drive、DEV10 四个基准；
-%           指标 DS / RC / IS / SR / Multi-Ability / IoU 的定义与公式。
-% 参考：[BEVDrive] Sec.IV-A–D；[杜博] 5.6.1。
+实验在 CARLA 仿真器\cite{Dosovitskiy17} 的两个版本上进行。Leaderboard 1.0 采用
+Town05 Long 与 Longest6 作为测试基准，训练数据由基于强化学习的教师模型 Roach
+\cite{chen2020learning} 在 Town01、Town03、Town04 与 Town06 上采集，与
+TransFuser\cite{chitta2022transfuser}、TCP\cite{wu2022trajectory} 等工作的设置保持一致。
+Leaderboard 2.0 采用 Bench2Drive\cite{Jia2024NeurIPS} 作为主要评测基准，并在 DEV10
+\cite{jia2025drivetransformer} 上完成消融实验，训练数据由 PDM-Lite 专家
+\cite{sima2024drivelm} 在 Town12 与 Town13 上采集。每一帧样本包含分辨率为
+$512\times1024$ 的前视 RGB 图像、激光雷达点云、GNSS 定位、BEV 语义分割与检测框标注，
+以及目标点与目标速度标签。
 
-% 表内字号: 用列格式在"每个单元格"开头切换字号
-% (模板的 \tongji@tabular 会把整表设为五号, 而字号切换只对当前单元格生效, 因此必须逐列指定)
-\newcolumntype{Z}{>{\zihao{-5}}c}
+评价指标沿用 CARLA 官方榜单与 Bench2Drive 的定义。驾驶得分（Driving Score，DS）是路线
+完成度与违规惩罚的乘积，为综合主指标，
+\begin{equation}\label{eq:bev:ds}\equcaption{驾驶得分}
+  \mathrm{DS}=\frac{1}{N}\sum_{i=1}^{N}R_i\cdot P_i,
+\end{equation}
+其中 $N$ 为评测路线数，$R_i$ 为第 $i$ 条路线的完成度，$P_i\in[0,1]$ 为该路线各类违规
+的累计惩罚系数。路线完成度（Route Completion，RC）为智能体实际行驶距离占路线总长的
+比例，
+\begin{equation}\label{eq:bev:rc}\equcaption{路线完成度}
+  \mathrm{RC}=\frac{1}{N}\sum_{i=1}^{N}R_i,
+\end{equation}
+取值范围为 $[0,100]$。违规惩罚分（Infraction Score，IS）从理想值 1.0 出发，按碰撞、
+越界、闯红灯等违规逐项扣减，反映行驶过程的安全性，
+\begin{equation}\label{eq:bev:is}\equcaption{违规惩罚分}
+  \mathrm{IS}=\frac{1}{N}\sum_{i=1}^{N}\prod_{j=1}^{M_i}p_{i,j},
+\end{equation}
+其中 $M_i$ 为第 $i$ 条路线上违规事件的数量，$p_{i,j}$ 为单次违规的惩罚系数。成功率
+（Success Rate，SR）为在规定时间内无违规到达终点的路线占比。多能力评测将驾驶技能解耦
+为汇入、超车、紧急制动、让行与交通标志五类，分别统计成功率并取平均，记为多能力平均
+成功率（Multi-Ability Mean）。感知部分采用交并比（IoU）评价 BEV 语义分割与检测的精度。
+
+训练在 4 张 NVIDIA L40 显卡上进行，总批处理大小为 64，学习率在 $3\times10^{-4}$ 至
+$3\times10^{-5}$ 之间按余弦方式衰减，两个阶段各训练 30 个 epoch，全量训练耗时约
+120 小时。推理阶段显存占用约 2.28 GB，单帧前向耗时约 28.5 ms。
+
 
 \subsection{闭环综合性能与多能力对比评估}
 \label{sec:bev:exp:results}
@@ -102,12 +367,17 @@
 %       Town05 Long 为 DS 67.5 / RC 76.3 / IS 0.91；Longest6 为 DS 76.7 / RC 85.2 / IS 0.91。
 % 参考：[BEVDrive] Table I–III；[杜博] 表 5.1–5.3。
 
-不同端到端自动驾驶方法在 Bench2Drive 基准上的闭环评测结果如表~\ref{tab:bev:bench2drive} 所示。
-% TODO: 在此补充性能分析（多能力拆解、相对基线提升幅度等）
+不同端到端自动驾驶方法在 Bench2Drive 基准上的闭环评测结果如
+表~\ref{tab:bev:bench2drive} 所示。本文方法的驾驶得分、成功率与多能力平均成功率分别为
+87.09\%、71.36\% 与 67.60\%，三项均为参比方法中的最高值。将多能力结果逐列拆开可以看到，
+增益主要集中在汇入、交通标志与紧急制动三类场景，相较此前的最优结果分别提升约 20、19 与
+8 个百分点；在让行与超车两类场景中则分别为第二与第三。汇入与交通标志场景对空间布局的
+依赖最强，需要模型同时看清相邻车道的车辆与远处的信号灯状态，这一结果说明显式 BEV 表征
+对这些场景的决策质量提升最为直接。
 
 % 表 2.1 结构参照 [BEVDrive] Table I 与 [杜博] 表 5.3:
 %   Method | Overall(Driving Score, Success Rate) | Ability(Merging ... Traffic Sign) | Mean
-\begin{table}[!ht]
+\begin{table}[!htbp]
   \centering
   \caption{端到端自动驾驶方法在 Bench2Drive 上的结果}
   \label{tab:bev:bench2drive}
@@ -145,12 +415,30 @@
   \end{threeparttable}
 \end{table}
 
+从单个方法的表现看，参比方法的能力分布普遍不均衡。ORION 借助神经规划器与符号规则约束，
+把驾驶得分提升到 77.74\%，超车成功率达到 71.11\%，但汇入只有 25.00\%，不到其超车成功率的
+三分之一：规则约束可以保证违规判定足够严格，却难以处理汇入时对相邻车道车流的连续博弈。
+HiP-AD 以分层预测建模取得 86.77\% 的驾驶得分与 84.44\% 的超车成功率，是超车场景的最优
+结果，但汇入 50.00\% 与让行 40.00\% 明显偏低，其多能力平均成功率只有 65.98\%，反而低于
+驾驶得分更低的 SimLingo（67.03\%）。SimLingo 融合语言指令后让行达到 53.33\%、交通标志达到
+82.45\%，但超车只有 57.04\%，还略低于未做语言对齐的 Transfuser++（57.77\%）。三组结果说明
+驾驶得分与多能力均衡性并不同步，单项能力的提升往往伴随其他能力的退让。
+
+还应指出，让行在 Transfuser++、HiP-AD 与本文方法上同为 40.00\%，是五类能力中唯一没有被
+任何基于 BEV 表征的方法拉开差距的一项。该能力在 Bench2Drive 中的样本量最小，场景类型也
+相对单一，模型的瓶颈更可能来自数据分布而不是决策架构，这一点在下一章的流式任务流构建中
+还会涉及。
+
 表~\ref{tab:bev:town05long} 与表~\ref{tab:bev:longest6} 分别给出了在 CARLA
-Leaderboard 1.0 的 Town05 Long 与 Longest6 基准上与其他方法的对比结果。
-% TODO: 在此补充 L1.0 双榜单的性能分析（IS 提升体现的安全性收益等）
+Leaderboard 1.0 的 Town05 Long 与 Longest6 基准上与其他方法的对比结果。本文方法在这两个
+测试集上的驾驶得分分别为 67.5 与 76.7，均为最高。值得注意的是，这两项成绩并非依靠更激进
+的探索策略取得：路线完成度分别为 76.3\% 与 85.2\%，在参比方法中仅处于中等水平，
+ThinkTwice 的路线完成度达到 95.5\%，但违规惩罚分只有 0.69，最终驾驶得分反而低至 65.0。
+本文方法在两个测试集上的违规惩罚分均为 0.91，说明性能提升来自违规次数的显著减少，即底层
+安全性的改善，这与显式感知监督约束了决策依据的预期一致。
 
 % 表 2.2 结构参照 [BEVDrive] Table II
-\begin{table}[!ht]
+\begin{table}[!htbp]
   \centering
   \caption{CARLA 评测基准 Town05 Long 上的结果}
   \label{tab:bev:town05long}
@@ -171,7 +459,7 @@ Leaderboard 1.0 的 Town05 Long 与 Longest6 基准上与其他方法的对比�
 \end{table}
 
 % 表 2.3 结构参照 [BEVDrive] Table III
-\begin{table}[!ht]
+\begin{table}[!htbp]
   \centering
   \caption{CARLA 评测基准 Longest6 上的结果}
   \label{tab:bev:longest6}
@@ -198,11 +486,16 @@ Leaderboard 1.0 的 Town05 Long 与 Longest6 基准上与其他方法的对比�
 % 口径：Full Model 为 DS 85.93 / RC 94.88 / IS 0.89；BEV 分割 Mean IoU 48.32（TF++ 46.36）。
 % 参考：[BEVDrive] Table IV–VI；[杜博] 表 5.4–5.6。
 
-为验证各核心模块的有效性，表~\ref{tab:bev:ablation} 在 DEV10 基准上逐项去除模块进行消融实验。
-% TODO: 在此补充消融结论（HBFM、BEV 感知任务、transformer 解码器与两阶段训练的贡献度）
+为验证各核心模块的有效性，表~\ref{tab:bev:ablation} 在 DEV10 基准上逐项去除模块进行
+消融实验。基线模型采用简单的特征融合策略，不含 BEV 感知任务与两阶段训练，并以全局平均
+池化替代 Transformer 解码器的交叉注意力。结果显示，BEV 感知任务对性能的影响最大：同时
+去除分割与检测后驾驶得分降至 69.56；而在两项感知任务中，语义分割比目标检测更为关键，
+单独去除分割使驾驶得分降至 78.40，单独去除检测则为 82.13。特征融合策略同样起重要作用，
+去除 HBFM 后驾驶得分降至 77.21。两阶段训练与交叉注意力机制的价值体现在对 BEV 特征潜力的
+挖掘上，去除后驾驶得分分别为 80.44 与 84.60。
 
 % 表 2.4 结构参照 [BEVDrive] Table IV
-\begin{table}[!ht]
+\begin{table}[!htbp]
   \centering
   \caption{CARLA 基准测试 DEV10 上的消融实验}
   \label{tab:bev:ablation}
@@ -229,11 +522,21 @@ Leaderboard 1.0 的 Town05 Long 与 Longest6 基准上与其他方法的对比�
 \end{table}
 
 表~\ref{tab:bev:iou} 进一步给出了 BEV 语义分割在各类别上的交并比得分，
-表~\ref{tab:bev:collision} 则统计了每公里的碰撞违规次数。
-% TODO: 在此补充逐类别分割在小目标、远距离目标上的提升分析，以及碰撞统计的安全性结论
+表~\ref{tab:bev:collision} 则统计了每公里的碰撞违规次数。语义分割的平均交并比由
+46.36\% 提升至 48.32\%。分项来看，可行驶区域、人行横道与车道的提升幅度较小，均在 0.1 个
+百分点上下，这些类别面积大、纹理连续，原本就容易被分割；提升集中在面积小或距离远的类别，
+停车标志由 52.52\% 提升至 53.11\%，绿灯由 68.24\% 提升至 72.80\%，行人由 19.88\% 提升至
+31.49\%，其中行人的提升幅度最大，说明多尺度融合与显式语义监督对小目标与远距离目标更为
+有效。红灯与虚线的交并比基本持平，分别由 84.68\% 与 31.49\% 变为 84.37\% 与 31.35\%，
+差异处于随机波动范围。
+
+碰撞统计给出了与分割结果一致的结论。本文方法每公里的静态设施碰撞由 0.308 降至 0.088，
+行人碰撞由 0.220 降至 0.088，车辆碰撞由 2.643 降至 2.232，三类违规同时下降，驾驶得分与
+成功率相应由 84.21\% 与 67.27\% 提升至 87.09\% 与 71.36\%。在路线完成能力基本相当的
+前提下，碰撞次数的减少是驾驶得分提升的主要来源。
 
 % 表 2.5 结构参照 [BEVDrive] Table V（表头整体竖排）
-\begin{table}[!ht]
+\begin{table}[!htbp]
   \centering
   \caption{Bench2Drive 基准测试的逐类别 BEV 语义分割交并比得分 [\%]}
   \label{tab:bev:iou}
@@ -263,7 +566,7 @@ Leaderboard 1.0 的 Town05 Long 与 Longest6 基准上与其他方法的对比�
 \end{table}
 
 % 表 2.6 结构参照 [BEVDrive] Table VI
-\begin{table}[!ht]
+\begin{table}[!htbp]
   \centering
   \caption{Bench2Drive 基准测试的碰撞违规对比结果。每公里的碰撞违规：与静态设施碰撞（Stat.）、行人碰撞（Ped.）和车辆碰撞（Veh.）}
   \label{tab:bev:collision}
@@ -285,3 +588,94 @@ Leaderboard 1.0 的 Town05 Long 与 Longest6 基准上与其他方法的对比�
     \end{tablenotes}
   \end{threeparttable}
 \end{table}
+
+\subsection{驾驶决策案例可视化分析}
+\label{sec:bev:exp:cases}
+% 写作要点：五类驾驶能力各取一组典型闭环工况，含/不含 BEV 感知模块的表现对比，
+%           说明显式 BEV 语义抽象可为端到端模型的失效归因提供直接依据。
+% 参考：[BEVDrive] Fig.5 与 Sec.V；[杜博] 5.6.4 与图 5.5。
+
+图~\ref{fig:bev:cases} 给出了五类驾驶能力下的典型闭环工况，每行对应一类能力，四列
+依次为同一工况在不同时刻的感知与规划结果。图中同时给出了 BEV 语义地图、预测航点与目标
+速度，因此可以直接判读模型的决策依据。
+
+对换道场景，BEV 检测分支有助于防止侧后碰撞，如图（1a）（1b）所示，模型在变道前已经
+识别出左侧后方来车并推迟了换道动作；该分支同样有助于确定合适的停车泊出时机，如
+图（1c）（1d）所示，模型在确认相邻车道无车后才驶出车位。在超车能力测试中，智能体成功
+绕过施工障碍，并避开对向车道迎面而来的车辆，如图（2a）至（2d）所示。图（3a）（3b）
+可视化了一辆侧停车辆切入道路的情形，模型在目标车辆进入车道后及时减速，避免了碰撞。
+图（4a）至（4d）展示了两种成功规避车道侵占的场景。
+
+交通标志场景最能说明显式感知的作用。在图（5a）中，缺少 BEV 语义监督的模型未能识别红灯，
+直接驶入路口；而在图（5b）中，具备 BEV 分割的模型在停止线前正确制动。此外，目标速度
+预测对纠正航点模糊性的作用体现在图（1c）（1d）、（3a）至（3d）以及（5c）（5d）中：这些
+位置若仅依赖坐标回归，航点会在多条候选路径之间摆动，加入目标速度后，模型先确定速度意图，
+再据此选定唯一轨迹。反过来，模型失效的情形同样可以从图中定位，如图（1a）与（5a）中
+出现的车辆或信号灯漏检，均可直接由 BEV 语义地图的空缺判读，这正是显式表征对失效归因的
+价值所在。
+
+% 案例图统一加细边框（graphicx 的 frame 键在 TeX Live 2026 中已不可用，改用 \fbox）
+\newcommand{\bevcaseimg}[1]{{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}%
+  \fbox{\includegraphics[width=0.985\linewidth]{chap2/#1.pdf}}}}
+% 图 2.5 结构参照 [BEVDrive] Fig.5：横排四列、纵排五类能力，独占一页
+\begin{figure}[!htbp]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{0.02cm}
+  \begin{tabular}{>{\centering\arraybackslash}m{0.6cm}%
+                  >{\centering\arraybackslash}m{3.45cm}%
+                  >{\centering\arraybackslash}m{3.45cm}%
+                  >{\centering\arraybackslash}m{3.45cm}%
+                  >{\centering\arraybackslash}m{3.45cm}}
+    \rotatebox[origin=c]{90}{（1）Merging}
+      & \bevcaseimg{1a}
+      & \bevcaseimg{1b}
+      & \bevcaseimg{1c}
+      & \bevcaseimg{1d} \\[18pt]
+    \rotatebox[origin=c]{90}{（2）Overtaking}
+      & \bevcaseimg{2a}
+      & \bevcaseimg{2b}
+      & \bevcaseimg{2c}
+      & \bevcaseimg{2d} \\[18pt]
+    \rotatebox[origin=c]{90}{（3）Emergency Brake}
+      & \bevcaseimg{3a}
+      & \bevcaseimg{3b}
+      & \bevcaseimg{3c}
+      & \bevcaseimg{3d} \\[18pt]
+    \rotatebox[origin=c]{90}{（4）Give Way}
+      & \bevcaseimg{4a}
+      & \bevcaseimg{4b}
+      & \bevcaseimg{4c}
+      & \bevcaseimg{4d} \\[18pt]
+    \rotatebox[origin=c]{90}{（5）Traffic Sign}
+      & \bevcaseimg{5a}
+      & \bevcaseimg{5b}
+      & \bevcaseimg{5c}
+      & \bevcaseimg{5d} \\[4pt]
+    & （a） & （b） & （c） & （d） \\
+  \end{tabular}
+  \caption{本文提出的 BEVDrive-E2E 在多维驾驶能力评估方面的可视化结果}
+  \label{fig:bev:cases}
+\end{figure}
+
+\section{本章小结}
+\label{sec:bev:summary}
+
+本章针对端到端自动驾驶决策过程不可审计的问题，提出以显式 BEV 表征为中介的可解释驾驶
+方法 BEVDrive-E2E。方法在感知端以双分支骨干完成图像与点云的 BEV 对齐，由混合融合模块
+结合自注意力的全局增强与特征金字塔网络的局部聚合得到多尺度 BEV 特征；在中间层以语义
+分割与目标检测并行解码，构建统一语义 BEV 地图，使模型的推理依据可被直接读取；在规划端
+以 Transformer 解码器的交叉注意力替代全局平均池化，配合目标速度词元消除轨迹的多模态
+歧义，并由纵横向解耦的前瞻级联 PID 控制器输出控制指令；训练上采用感知预训练与端到端
+联合微调两阶段策略，缓解深层网络的梯度衰减与多任务间的负迁移。
+
+在 Bench2Drive、Town05 Long 与 Longest6 三个闭环基准上的实验表明，该方法的驾驶得分、
+成功率与多能力平均成功率均为参比方法中最高，安全性能的提升主要来自违规次数的减少。
+消融实验显示 BEV 感知任务与混合融合模块贡献最大，逐类别分割结果与碰撞统计进一步说明
+显式语义监督对小目标与远距离目标的收益最为明显。五类能力的案例可视化则表明，BEV 语义
+地图既能让模型的决策依据可读，也能在失效时直接指出漏检的实体。
+
+本章所建立的显式 BEV 感知监督与级联控制范式，为后续章节提供了统一的感知底座与评测
+接口。但需要指出的是，上述训练与评测均建立在离线全量数据与静态场景分布的假设之上，
+模型无法在部署后继续吸收新的驾驶技能；当训练分布未覆盖的场景持续流入时，其决策性能仍然
+会下降。如何在闭环条件下衡量并改善模型对开放任务流的适应能力，是下一章要解决的问题。

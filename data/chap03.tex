@@ -35,6 +35,61 @@
 %           超车 78K、让行 11K），统计各任务的场景交互难度与数据量递减规律。
 % 参考：[DeLL] Sec.4.1；[杜博] 2.5.1 与 6.6.1。
 
+Bench2Drive 将闭环评测路线归纳为五类解耦驾驶技能，每类技能由若干典型交互场景构成，
+具体对应关系如表~\ref{tab:b2dll:ability-scene} 所示。同一场景可能同时考察多种技能，
+因此在按能力切分任务流时会出现跨任务的场景复用。
+% TODO: 在此展开五类能力的数据量分布与难度差异分析。
+
+% 表 3.1 五类驾驶技能与场景清单
+\begin{table}[!ht]
+  \centering
+  \caption{Bench2Drive 驾驶技能与场景}
+  \label{tab:b2dll:ability-scene}
+  \begin{threeparttable}
+    \setlength{\tabcolsep}{3pt}
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{>{\zihao{-5}\raggedright\arraybackslash}m{3cm}%
+                    |>{\zihao{-5}\raggedright\arraybackslash}m{10.6cm}}
+      \toprule
+      驾驶技能 & 驾驶场景 \\
+      \midrule
+      超车\newline（Overtaking）
+        & Accident, AccidentTwoWays, ConstructionObstacle, ConstructionObstacleTwoWays,
+          HazardAtSideLaneTwoWays, HazardAtSideLane, ParkedObstacleTwoWays,
+          ParkedObstacle, VehicleOpensDoorTwoWays \\
+      \addlinespace[2pt]
+      汇入\newline（Merging）
+        & CrossingBicycleFlow, EnterActorFlow, HighwayExit, InterurbanActorFlow,
+          HighwayCutIn, InterurbanAdvancedActorFlow, MergerIntoSlowTrafficV2,
+          MergerIntoSlowTraffic, NonSignalizedJunctionLeftTurn,
+          NonSignalizedJunctionRightTurn, NonSignalizedJunctionLeftTurnEnterFlow,
+          ParkingExit, SequentialLaneChange, SignalizedJunctionLeftTurn,
+          SignalizedJunctionRightTurn, SignalizedJunctionLeftTurnEnterFlow \\
+      \addlinespace[2pt]
+      紧急制动\newline（Emergency Brake）
+        & BlockedIntersection, DynamicObjectCrossing, HardBreakRoute,
+          OppositeVehicleTakingPriority, OppositeVehicleRunningRedLight, ParkingCutIn,
+          PedestrianCrossing, ParkingCrossingPedestrian, StaticCutIn,
+          VehicleTurningRoute, VehicleTurningRoutePedestrian, ControlLoss \\
+      \addlinespace[2pt]
+      让行\newline（Give Way）
+        & InvadingTurn, YieldToEmergencyVehicle \\
+      \addlinespace[2pt]
+      交通标志\newline（Traffic Signs）
+        & BlockedIntersection, OppositeVehicleTakingPriority,
+          OppositeVehicleRunningRedLight, PedestrianCrossing, VehicleTurningRoute,
+          VehicleTurningRoutePedestrian, EnterActorFlow, CrossingBicycleFlow,
+          NonSignalizedJunctionLeftTurn, NonSignalizedJunctionRightTurn,
+          NonSignalizedJunctionLeftTurnEnterFlow, SignalizedJunctionLeftTurn,
+          SignalizedJunctionRightTurn, SignalizedJunctionLeftTurnEnterFlow, T\_Junction,
+          VanillaNonSignalizedTurn, VanillaSignalizedTurnEncounterGreenLight,
+          VanillaSignalizedTurnEncounterRedLight,
+          VanillaNonSignalizedTurnEncounterStopsign \\
+      \bottomrule
+    \end{tabular}
+  \end{threeparttable}
+\end{table}
+
 \subsection{正逆序流式任务序列构建}
 \label{sec:b2dll:pipeline:sequence}
 % 写作要点：专注切分逻辑与现实模拟动机，训练细节统一收口至 3.6.1。
@@ -75,10 +130,26 @@
 %      便于忠实适配剪枝 PackNet 与 Fisher 正则化 EWC）；
 %   ③ 继承第 2 章的 BEV 辅助监督与级联控制范式，且训练高效（约 64 h 对比 120 h）。
 
-\subsection{连续微调与主干冻结基线适配}
+第 3 章所有基线方法均在统一的 Transfuser++ 基座上改造实现，其架构如
+图~\ref{fig:b2dll:tfpp} 所示：图像与点云分别经 RegNetY 骨干提取多尺度特征，
+通过多尺度交叉注意力融合为 BEV 特征，再经 transformer 解码器汇聚场景表征，
+最终由 GRU 规划头输出二维航点序列；训练时辅以 BEV 语义分割与检测两类监督。
+% TODO: 在此补充基础损失的构成，并说明后端规划头固定不变以保证基线的架构公平性。
+% 图 3.1 为 Transfuser++ 整体架构示意
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=0.95\textwidth]{chap3/baselineArch.png}
+  \caption{Transfuser++ 基座模型架构示意图}
+  \label{fig:b2dll:tfpp}
+\end{figure}
+
+\subsection{基于冻结主干的持续学习基线适配}
 \label{sec:b2dll:baselines:finetune}
-% 写作要点：无持续学习机制的连续微调（Seq. Fine-tune）与最简冻结主干两种基础策略，
-%           作为「完全不设防」的参照下限。
+% 写作要点：冻结主干是形式最简单的持续学习策略——只训练与任务相关的后端参数，
+%           骨干权重在各任务间保持不变，从结构上杜绝骨干侧遗忘，
+%           但代价是失去对新任务的适应能力。作为「完全不设防」的参照下限；
+%           单纯连续微调不属持续学习基线，其逐任务结果仅作为表 4.1 的对照出现在第 4 章。
 % 参考：[DeLL] Sec.4.2–4.3；[PPT]。
 
 \subsection{基于经验回放的持续学习基线适配}
@@ -88,7 +159,7 @@
 
 \subsection{基于网络架构的持续学习基线适配}
 \label{sec:b2dll:baselines:packnet}
-% 写作要点：PackNet 的剪枝—再训练流程，以及为对齐训练轮次而设的 PackNet- 变体。
+% 写作要点：PackNet 的剪枝—再训练流程，以及为对齐训练轮次而设的不剪枝变体（表中与标准 PackNet 同名，靠 Time 列区分）。
 % 参考：[DeLL] Sec.4.3；[PPT]。
 
 \subsection{基于正则化的持续学习基线适配}
@@ -111,48 +182,56 @@
 \subsection{基线持续学习性能与资源开销评估}
 \label{sec:b2dll:exp:results}
 % 写作要点：统一呈现正序与逆序下的三维指标、顺序敏感性，以及训练时长/数据缓存/显存开销。
-% 口径（正序）：TF++(冻结主干) DS 72.09 / SR 48.09 / FR 41.82 / PFR 32.37 / FT 45.60 / BT 55.95；
+% 口径（正序）：Frozen（冻结主干） DS 72.09 / SR 48.09 / FR 41.82 / PFR 32.37 / FT 45.60 / BT 55.95；
 %               ER 72.80 / FR 41.52 / BT 60.85；PackNet 74.46 / FR 34.11 / BT 64.15；
-%               PackNet- 69.66 / FR 43.16 / BT 56.10；EWC 77.09 / SR 55.27 / FR 31.14 / BT 67.54。
-% 口径（逆序）：TF++ 64.84 / SR 35.45 / FR 23.34 / PFR 29.12 / FT 36.93 / BT 41.22；
-%               ER 66.25 / FT 44.17；PackNet 66.52 / FT 38.73；PackNet- 53.31 / FT 23.94；
+%               PackNet 69.66 / FR 43.16 / BT 56.10；EWC 77.09 / SR 55.27 / FR 31.14 / BT 67.54。
+% 口径（逆序）：Frozen 64.84 / SR 35.45 / FR 23.34 / PFR 29.12 / FT 36.93 / BT 41.22；
+%               ER 66.25 / FT 44.17；PackNet 66.52 / FT 38.73；PackNet 53.31 / FT 23.94；
 %               EWC 63.05 / SR 34.36 / FT 33.39 / BT 38.85（锁死可塑性）。
-% 口径（本文方法）：正序 75.67 / 53.01 / 54.52 / 15.26 / 18.80 / 43.76 / 70.40；
-%                   逆序 70.09 / 42.42 / 46.59 / 19.39 / 16.98 / 56.78 / 42.23。
-% EWC 叙事：正序靠首任务大样本红利拿到高 Avg DS，但 FR 31.14 与 PFR 29.42 远差于 DeLL；
+% EWC 叙事：正序靠首任务大样本红利拿到高 Avg DS，但 FR 31.14 与 PFR 29.42 明显偏高；
 %           逆序下全面崩盘，正是支撑逆序基准与第 4 章 A3D 的绝佳论据。
 % 参考：[PPT] 正逆序与 EWC 表格及注释；数据以 materials/chap3结果一览.xlsx 为准。
 
 表~\ref{tab:b2dll:main-fwd} 与表~\ref{tab:b2dll:main-rev} 分别给出了正序与逆序
-任务流下各持续学习方法的闭环驾驶性能。
+任务流下各持续学习方法的闭环驾驶性能与资源开销。资源开销以 Frozen 为基准归一化：
+ER 需要额外保留占总数据量 20\% 的样本缓冲池，故其数据存储区为基线的 1.35 倍；
+PackNet 在剪枝后需要对剩余参数再训练一轮，因此总训练轮数是其余方法的两倍，
+故表中同时给出一行不做剪枝、轮数与其他方法一致的 PackNet 变体用于公平对比。
 % TODO: 在此补充正逆序性能分析（EWC 的高 DS 与高遗忘率并存、回放类方法的存储换精度、
 %       逆序下正则化方法锁死可塑性），并接入训练时长/数据缓存/显存开销的讨论。
 
-% 表 3.1 版式与表 2.1 一致；数据取自 materials/chap3结果一览.xlsx 正序块，
-% 本文方法一行取自 materials/chap4结果一览.xlsx 的 Ours 行
+% 表 3.1 与表 3.2 的指标块顺序（Vert. -> Hori. -> Overall）与资源开销列参照 [DeLL] Table 2，
+% 数据取自 materials/chap3结果一览.xlsx；本章只评估现有持续学习方法，不列出本文方法
+% 训练开销以 Frozen 为基准归一化：ER 需额外缓存数据（Data x1.35），
+% PackNet 额外剪枝（Time x2），另一行 PackNet 不做剪枝、轮数与其他方法一致（Time x1）
 \begin{table}[!ht]
   \centering
-  \caption{正序任务流下不同持续学习方法的闭环性能对比}
+  \caption{正序任务流下不同持续学习方法的闭环性能与资源开销对比}
   \label{tab:b2dll:main-fwd}
   \begin{threeparttable}
-    \setlength{\tabcolsep}{6pt}
-    \begin{tabular}{Z|ZZZ|ZZ|ZZ}
+    \setlength{\tabcolsep}{3.3pt}
+    \begin{tabular}{L|ZZ|ZZ|ZZ|ZZZ}
       \toprule
-      \multirow{2}*{Method}
-        & \multicolumn{3}{c|}{Overall Metrics(\%) $\uparrow$}
-        & \multicolumn{2}{c|}{Vert. Metrics(\%) $\downarrow$}
-        & \multicolumn{2}{c}{Hori. Metrics(\%) $\uparrow$} \\
-      \cmidrule(lr){2-4} \cmidrule(lr){5-6} \cmidrule(lr){7-8}
-      & Avg DS & Avg SR & Avg Multi-Ab SR & FR & PFR & FT & BT \\
+      \multicolumn{1}{c|}{\multirow{2}*{Method}}
+        & \multicolumn{2}{c|}{Training Cost $\downarrow$}
+        & \multicolumn{2}{c|}{Vert. Metrics $\downarrow$}
+        & \multicolumn{2}{c|}{Hori. Metrics $\uparrow$}
+        & \multicolumn{3}{c}{Overall Metrics $\uparrow$} \\
+      \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7} \cmidrule(lr){8-10}
+      & Data & Time & FR & PFR & FT & BT & Avg DS & Avg SR & Avg Multi-Ab SR \\
       \midrule
-      TF++        & 72.09 & 48.09 & 49.00 & 41.82 & 32.37 & \textbf{45.60} & 55.95 \\
-      ER          & 72.80 & 47.57 & 49.86 & 41.52 & 31.11 & 39.26 & 60.85 \\
-      PackNet     & 74.46 & 50.65 & 51.64 & 34.11 & \underline{25.75} & 42.81 & 64.15 \\
-      PackNet-    & 69.66 & 44.26 & 46.62 & 43.16 & 33.67 & 37.22 & 56.10 \\
-      EWC         & \textbf{77.09} & \textbf{55.27} & \textbf{55.43}
-                  & \underline{31.14} & 29.42 & 42.49 & \underline{67.54} \\
-      DeLL (Ours) & \underline{75.67} & \underline{53.01} & \underline{54.52}
-                  & \textbf{15.26} & \textbf{18.80} & \underline{43.76} & \textbf{70.40} \\
+      Frozen & $\times$1    & $\times$1 & 41.82 & 32.37 & \textbf{45.60}
+                  & 55.95 & 72.09 & 48.09 & 49.00 \\
+      ER          & $\times$1.35 & $\times$1 & 41.52 & 31.11 & 39.26
+                  & 60.85 & 72.80 & 47.57 & 49.86 \\
+      PackNet     & $\times$1    & $\times$2 & \underline{34.11} & \textbf{25.75}
+                  & \underline{42.81} & \underline{64.15}
+                  & \underline{74.46} & \underline{50.65} & \underline{51.64} \\
+      PackNet     & $\times$1    & $\times$1 & 43.16 & 33.67 & 37.22 & 56.10
+                  & 69.66 & 44.26 & 46.62 \\
+      EWC         & $\times$1    & $\times$1 & \textbf{31.14} & \underline{29.42}
+                  & 42.49 & \textbf{67.54}
+                  & \textbf{77.09} & \textbf{55.27} & \textbf{55.43} \\
       \bottomrule
     \end{tabular}
     \begin{tablenotes}
@@ -165,27 +244,31 @@
 % 表 3.2 数据取自 materials/chap3结果一览.xlsx 逆序块
 \begin{table}[!ht]
   \centering
-  \caption{逆序任务流下不同持续学习方法的闭环性能对比}
+  \caption{逆序任务流下不同持续学习方法的闭环性能与资源开销对比}
   \label{tab:b2dll:main-rev}
   \begin{threeparttable}
-    \setlength{\tabcolsep}{6pt}
-    \begin{tabular}{Z|ZZZ|ZZ|ZZ}
+    \setlength{\tabcolsep}{3.3pt}
+    \begin{tabular}{L|ZZ|ZZ|ZZ|ZZZ}
       \toprule
-      \multirow{2}*{Method}
-        & \multicolumn{3}{c|}{Overall Metrics(\%) $\uparrow$}
-        & \multicolumn{2}{c|}{Vert. Metrics(\%) $\downarrow$}
-        & \multicolumn{2}{c}{Hori. Metrics(\%) $\uparrow$} \\
-      \cmidrule(lr){2-4} \cmidrule(lr){5-6} \cmidrule(lr){7-8}
-      & Avg DS & Avg SR & Avg Multi-Ab SR & FR & PFR & FT & BT \\
+      \multicolumn{1}{c|}{\multirow{2}*{Method}}
+        & \multicolumn{2}{c|}{Training Cost $\downarrow$}
+        & \multicolumn{2}{c|}{Vert. Metrics $\downarrow$}
+        & \multicolumn{2}{c|}{Hori. Metrics $\uparrow$}
+        & \multicolumn{3}{c}{Overall Metrics $\uparrow$} \\
+      \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7} \cmidrule(lr){8-10}
+      & Data & Time & FR & PFR & FT & BT & Avg DS & Avg SR & Avg Multi-Ab SR \\
       \midrule
-      TF++        & 64.84 & 35.45 & 39.11 & 23.34 & 29.12 & 36.93 & \underline{41.22} \\
-      ER          & 66.25 & 38.27 & \underline{41.52} & 28.34 & 25.92 & \underline{44.17} & 38.40 \\
-      PackNet     & \underline{66.52} & \underline{39.36} & 41.16
-                  & 20.97 & 19.18 & 38.73 & 38.21 \\
-      PackNet-    & 53.31 & 23.36 & 26.81 & \textbf{14.13} & \underline{18.18} & 23.94 & 31.43 \\
-      EWC         & 63.05 & 34.36 & 37.51 & \underline{15.18} & 19.53 & 33.39 & 38.85 \\
-      DeLL (Ours) & \textbf{70.09} & \textbf{42.42} & \textbf{46.59}
-                  & 19.39 & \textbf{16.98} & \textbf{56.78} & \textbf{42.23} \\
+      Frozen & $\times$1    & $\times$1 & 23.34 & 29.12 & 36.93 & \textbf{41.22}
+                  & 64.84 & 35.45 & 39.11 \\
+      ER          & $\times$1.35 & $\times$1 & 28.34 & 25.92 & \textbf{44.17} & 38.40
+                  & \underline{66.25} & \underline{38.27} & \textbf{41.52} \\
+      PackNet     & $\times$1    & $\times$2 & 20.97 & \underline{19.18}
+                  & \underline{38.73} & 38.21
+                  & \textbf{66.52} & \textbf{39.36} & \underline{41.16} \\
+      PackNet     & $\times$1    & $\times$1 & \textbf{14.13} & \textbf{18.18}
+                  & 23.94 & 31.43 & 53.31 & 23.36 & 26.81 \\
+      EWC         & $\times$1    & $\times$1 & \underline{15.18} & 19.53 & 33.39
+                  & \underline{38.85} & 63.05 & 34.36 & 37.51 \\
       \bottomrule
     \end{tabular}
     \begin{tablenotes}
@@ -194,7 +277,6 @@
     \end{tablenotes}
   \end{threeparttable}
 \end{table}
-
 \subsection{现有持续学习方法的优势与局限分析}
 \label{sec:b2dll:exp:limitation}
 % 写作要点：客观剖析各范式利弊——回放存储低效、正则化参数偏移与错误累积、

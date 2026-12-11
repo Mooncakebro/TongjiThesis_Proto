@@ -157,4 +157,9 @@
   \else {{\boldsymbol{#1}}} \fi
 }
 
+% 表格列格式: 模板的 \tongji@tabular 会把整表设为五号, 而字号切换不跨单元格传递,
+% 因此用列格式对每个单元格指定小五号; Z 居中, L 左对齐
+\newcolumntype{Z}{>{\zihao{-5}}c}
+\newcolumntype{L}{>{\zihao{-5}}l}
+
 \endinput
