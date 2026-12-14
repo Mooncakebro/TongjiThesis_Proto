@@ -325,7 +325,7 @@ $\mathcal{L}_{\mathrm{speed}}$ 为交叉熵，用于监督速度分类器输出�
 \label{sec:bev:exp:setup}
 实验在 CARLA 仿真器\cite{Dosovitskiy17} 的两个版本上进行。Leaderboard 1.0 采用
 Town05 Long 与 Longest6 作为测试基准，训练数据由基于强化学习的教师模型 Roach
-\cite{chen2020learning} 在 Town01、Town03、Town04 与 Town06 上采集，与
+\cite{zhang2021end} 在 Town01、Town03、Town04 与 Town06 上采集，与
 TransFuser\cite{chitta2022transfuser}、TCP\cite{wu2022trajectory} 等工作的设置保持一致。
 Leaderboard 2.0 采用 Bench2Drive\cite{Jia2024NeurIPS} 作为主要评测基准，并在 DEV10
 \cite{jia2025drivetransformer} 上完成消融实验，训练数据由 PDM-Lite 专家
@@ -458,18 +458,18 @@ $3\times10^{-5}$ 之间按余弦方式衰减，两个阶段各训练 30 个 epoc
         & Driving Score & Success Rate & Merge & Overtake
           & EmgBrake & GiveWay & TSign & Mean \\
         \midrule
-        AD-MLP              & 18.05 &  0.00 &  0.00 &  0.00 &  0.00 &  0.00 &  4.35 &  0.87 \\
-        TCP                 & 40.70 & 15.00 & 16.18 & 20.00 & 20.00 & 10.00 &  6.99 & 14.63 \\
-        VAD                 & 42.35 & 15.00 &  8.11 & 24.44 & 18.64 & 20.00 & 19.15 & 18.07 \\
-        UniAD               & 45.81 & 16.36 & 14.10 & 17.78 & 21.67 & 10.00 & 14.21 & 15.55 \\
-        ThinkTwice          & 62.44 & 31.23 & 27.38 & 18.42 & 35.82 & \textbf{50.00} & 54.23 & 37.17 \\
-        DriveTransformer    & 63.46 & 35.01 & 17.57 & 35.00 & 48.36 & 40.00 & 52.10 & 38.60 \\
-        DriveAdapter        & 64.22 & 33.08 & 28.82 & 26.38 & 48.76 & \textbf{50.00} & 56.43 & 42.08 \\
-        DiffAD              & 67.92 & 38.64 & 30.00 & 35.55 & 46.66 & 40.00 & 46.32 & 38.79 \\
-        DriveMoE            & 74.22 & 48.64 & 34.67 & 40.00 & 65.45 & 40.00 & 59.44 & 47.91 \\
-        ORION               & 77.74 & 54.62 & 25.00 & 71.11 & 78.33 & 30.00 & 69.00 & 54.72 \\
-        Transfuser++        & 84.21 & 67.27 & 58.75 & 57.77 & 83.33 & 40.00 & 82.11 & 64.39 \\
-        HiP-AD              & 86.77 & 69.09 & 50.00 & \textbf{84.44} & 83.33 & 40.00 & 72.10 & 65.98 \\
+        AD-MLP              \cite{zhai2023rethinking} & 18.05 &  0.00 &  0.00 &  0.00 &  0.00 &  0.00 &  4.35 &  0.87 \\
+        TCP                 \cite{wu2022trajectory} & 40.70 & 15.00 & 16.18 & 20.00 & 20.00 & 10.00 &  6.99 & 14.63 \\
+        VAD                 \cite{jiang2023vad} & 42.35 & 15.00 &  8.11 & 24.44 & 18.64 & 20.00 & 19.15 & 18.07 \\
+        UniAD               \cite{hu2023planning} & 45.81 & 16.36 & 14.10 & 17.78 & 21.67 & 10.00 & 14.21 & 15.55 \\
+        ThinkTwice          \cite{jia2023think} & 62.44 & 31.23 & 27.38 & 18.42 & 35.82 & \textbf{50.00} & 54.23 & 37.17 \\
+        DriveTransformer    \cite{jia2025drivetransformer} & 63.46 & 35.01 & 17.57 & 35.00 & 48.36 & 40.00 & 52.10 & 38.60 \\
+        DriveAdapter        \cite{jia2023driveadapter} & 64.22 & 33.08 & 28.82 & 26.38 & 48.76 & \textbf{50.00} & 56.43 & 42.08 \\
+        DiffAD              \cite{wang2025diffad} & 67.92 & 38.64 & 30.00 & 35.55 & 46.66 & 40.00 & 46.32 & 38.79 \\
+        DriveMoE            \cite{yang2025drivemoe} & 74.22 & 48.64 & 34.67 & 40.00 & 65.45 & 40.00 & 59.44 & 47.91 \\
+        ORION               \cite{fu2025orion} & 77.74 & 54.62 & 25.00 & 71.11 & 78.33 & 30.00 & 69.00 & 54.72 \\
+        Transfuser++        \cite{Jaeger2023ICCV} & 84.21 & 67.27 & 58.75 & 57.77 & 83.33 & 40.00 & 82.11 & 64.39 \\
+        HiP-AD              \cite{tang2025hip} & 86.77 & 69.09 & 50.00 & \textbf{84.44} & 83.33 & 40.00 & 72.10 & 65.98 \\
         \midrule
         BEVDrive-E2E (Ours) & \textbf{87.09} & \textbf{71.36} & \textbf{60.00} & 62.22
           & \textbf{90.00} & 40.00 & \textbf{85.79} & \textbf{67.60} \\
@@ -513,12 +513,12 @@ ThinkTwice 的路线完成度达到 95.5\%，但违规惩罚分只有 0.69，最
     \toprule
     Method              & DS $\uparrow$ & RC $\uparrow$ & IS $\uparrow$ \\
     \midrule
-    LBC                 & 12.3 & 31.9 & 0.66 \\
-    Transfuser          & 31.0 & 47.5 & 0.77 \\
-    LAV                 & 46.5 & 69.8 & 0.73 \\
-    TCP                 & 57.2 & 80.4 & 0.73 \\
-    ThinkTwice          & 65.0 & \textbf{95.5} & 0.69 \\
-    DriveAdapter        & 65.9 & 94.4 & 0.72 \\
+    LBC                 \cite{chen2020learning} & 12.3 & 31.9 & 0.66 \\
+    Transfuser          \cite{chitta2022transfuser} & 31.0 & 47.5 & 0.77 \\
+    LAV                 \cite{chen2022learning} & 46.5 & 69.8 & 0.73 \\
+    TCP                 \cite{wu2022trajectory} & 57.2 & 80.4 & 0.73 \\
+    ThinkTwice          \cite{jia2023think} & 65.0 & \textbf{95.5} & 0.69 \\
+    DriveAdapter        \cite{jia2023driveadapter} & 65.9 & 94.4 & 0.72 \\
     \midrule
     BEVDrive-E2E (Ours) & \textbf{67.5} & 76.3 & \textbf{0.91} \\
     \bottomrule
@@ -534,12 +534,12 @@ ThinkTwice 的路线完成度达到 95.5\%，但违规惩罚分只有 0.69，最
     \toprule
     Method              & DS $\uparrow$ & RC $\uparrow$ & IS $\uparrow$ \\
     \midrule
-    LAV                 & 34.2 & 73.5 & 0.53 \\
-    Transfuser          & 56.7 & 92.3 & 0.62 \\
-    Perception PlanT    & 57.7 & 88.2 & 0.65 \\
-    ThinkTwice          & 66.7 & 77.2 & 0.84 \\
-    Transfuser++        & 69.0 & \textbf{94.0} & 0.72 \\
-    DriveAdapter        & 71.4 & 88.2 & 0.85 \\
+    LAV                 \cite{chen2022learning} & 34.2 & 73.5 & 0.53 \\
+    Transfuser          \cite{chitta2022transfuser} & 56.7 & 92.3 & 0.62 \\
+    Perception PlanT    \cite{renz2022plant} & 57.7 & 88.2 & 0.65 \\
+    ThinkTwice          \cite{jia2023think} & 66.7 & 77.2 & 0.84 \\
+    Transfuser++        \cite{Jaeger2023ICCV} & 69.0 & \textbf{94.0} & 0.72 \\
+    DriveAdapter        \cite{jia2023driveadapter} & 71.4 & 88.2 & 0.85 \\
     \midrule
     BEVDrive-E2E (Ours) & \textbf{76.7} & 85.2 & \textbf{0.91} \\
     \bottomrule
@@ -580,23 +580,23 @@ ThinkTwice 的路线完成度达到 95.5\%，但违规惩罚分只有 0.69，最
       & Avg. $L_2$ $\downarrow$ & Driving Score & Success Rate
         & Efficiency & Comfortness \\
       \midrule
-      AD-MLP            & 3.64 & 18.05 &  0.00 &  48.45 & 22.63 \\
-      TCP               & 1.70 & 40.70 & 15.00 &  54.26 & 47.80 \\
-      VAD               & 0.91 & 42.35 & 15.00 & 157.94 & 46.01 \\
-      SparseDrive       & 0.87 & 44.54 & 16.71 & 170.21 & 48.63 \\
-      GenAD             & --   & 44.81 & 15.90 & --     & --    \\
-      UniAD             & 0.73 & 45.81 & 16.36 & 129.21 & 43.58 \\
-      MomAD             & 0.82 & 47.91 & 18.11 & 174.91 & \textbf{51.20} \\
-      EgoFSD            & 0.66 & 60.39 & 31.78 & 180.63 & --    \\
-      DriveTransformer  & 0.62 & 63.46 & 35.01 & 100.64 & 20.78 \\
-      WoTE              & --   & 61.71 & 31.36 & --     & --    \\
-      ThinkTwice        & 0.95 & 62.44 & 31.23 &  69.33 & 16.22 \\
-      DriveAdapter      & 1.01 & 64.22 & 33.08 &  70.22 & 16.01 \\
-      DriveMamba        & 0.70 & 66.82 & 37.73 & 152.91 & 18.77 \\
-      DiffAD            & 1.55 & 67.92 & 38.64 & --     & --    \\
-      Raw2Drive         & --   & 71.36 & 50.24 & 214.17 & 22.42 \\
-      DriveMoE          & 1.01 & 74.22 & 48.64 & 175.96 & 15.31 \\
-      HiP-AD            & 0.69 & 86.77 & 69.09 & 203.12 & 19.36 \\
+      AD-MLP            \cite{zhai2023rethinking} & 3.64 & 18.05 &  0.00 &  48.45 & 22.63 \\
+      TCP               \cite{wu2022trajectory} & 1.70 & 40.70 & 15.00 &  54.26 & 47.80 \\
+      VAD               \cite{jiang2023vad} & 0.91 & 42.35 & 15.00 & 157.94 & 46.01 \\
+      SparseDrive       & 0.87 & 44.54 & 16.71 & 170.21 & 48.63 \\ % TODO: 缺引用（SparseDrive）
+      GenAD             & --   & 44.81 & 15.90 & --     & --    \\ % TODO: 缺引用（GenAD）
+      UniAD             \cite{hu2023planning} & 0.73 & 45.81 & 16.36 & 129.21 & 43.58 \\
+      MomAD             & 0.82 & 47.91 & 18.11 & 174.91 & \textbf{51.20} \\ % TODO: 缺引用（MomAD）
+      EgoFSD            & 0.66 & 60.39 & 31.78 & 180.63 & --    \\ % TODO: 缺引用（EgoFSD）
+      DriveTransformer  \cite{jia2025drivetransformer} & 0.62 & 63.46 & 35.01 & 100.64 & 20.78 \\
+      WoTE              & --   & 61.71 & 31.36 & --     & --    \\ % TODO: 缺引用（WoTE）
+      ThinkTwice        \cite{jia2023think} & 0.95 & 62.44 & 31.23 &  69.33 & 16.22 \\
+      DriveAdapter      \cite{jia2023driveadapter} & 1.01 & 64.22 & 33.08 &  70.22 & 16.01 \\
+      DriveMamba        & 0.70 & 66.82 & 37.73 & 152.91 & 18.77 \\ % TODO: 缺引用（DriveMamba）
+      DiffAD            \cite{wang2025diffad} & 1.55 & 67.92 & 38.64 & --     & --    \\
+      Raw2Drive         & --   & 71.36 & 50.24 & 214.17 & 22.42 \\ % TODO: 缺引用（Raw2Drive）
+      DriveMoE          \cite{yang2025drivemoe} & 1.01 & 74.22 & 48.64 & 175.96 & 15.31 \\
+      HiP-AD            \cite{tang2025hip} & 0.69 & 86.77 & 69.09 & 203.12 & 19.36 \\
       \midrule
       BEVDrive-E2E (Ours) & \textbf{0.55} & \textbf{87.09} & \textbf{71.36}
         & \textbf{245.53} & 18.59 \\
@@ -683,7 +683,7 @@ ThinkTwice 的路线完成度达到 95.5\%，但违规惩罚分只有 0.69，最
         & \rotatebox[origin=c]{90}{Pedestrians} \\
       \addlinespace[3pt]
       \midrule
-      Transfuser++ & 46.36 & 48.43 & 40.88 & 36.79 & \textbf{31.49} & 52.52
+      Transfuser++ \cite{Jaeger2023ICCV} & 46.36 & 48.43 & 40.88 & 36.79 & \textbf{31.49} & 52.52
         & 68.24 & \textbf{84.68} & 34.37 & 19.88 \\
       BEVDrive-E2E & \textbf{48.32} & \textbf{48.45} & \textbf{40.97} & \textbf{36.85}
         & 31.35 & \textbf{53.11} & \textbf{72.80} & 84.37 & \textbf{35.51} & \textbf{31.49} \\
@@ -709,7 +709,7 @@ ThinkTwice 的路线完成度达到 95.5\%，但违规惩罚分只有 0.69，最
       \cmidrule(lr){4-6}
       & & & Stat. & Ped. & Veh. \\
       \midrule
-      Transfuser++ & 84.21 & 67.27 & 0.308 & 0.220 & 2.643 \\
+      Transfuser++ \cite{Jaeger2023ICCV} & 84.21 & 67.27 & 0.308 & 0.220 & 2.643 \\
       BEVDrive-E2E & \textbf{87.09} & \textbf{71.36} & \textbf{0.088} & \textbf{0.088} & \textbf{2.232} \\
       \bottomrule
     \end{tabular}

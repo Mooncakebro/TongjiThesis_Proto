@@ -76,7 +76,7 @@ Bench2Drive，而没有任何一个基准支持持续学习评测，这正是本
         & \multirow{2}*{复杂交互} & \multirow{2}*{多能力评测}
         & 持续学习 \\
       \midrule
-      nuScenes\cite{Caesar2020nuScenes}       & \tabyes & \tabno  & \tabno  & \tabyes & \tabno  & \tabno  & \tabno \\
+      nuScenes\cite{caesar2020nuscenes}       & \tabyes & \tabno  & \tabno  & \tabyes & \tabno  & \tabno  & \tabno \\
       nuPlan\cite{Karnchanachari2024nuplan}         & \tabyes & \tabyes & \tabno  & \tabyes & \tabyes & \tabno  & \tabno \\
       Waymax\cite{Gulino2024waymax}         & \tabno  & \tabyes & \tabno  & \tabyes & \tabyes & \tabno  & \tabno \\
       Longest6\cite{chitta2022transfuser}       & \tabyes & \tabyes & \tabyes & \tabyes & \tabno  & \tabno  & \tabno \\
@@ -730,6 +730,34 @@ ER 6.55，PackNet 7.94，PackNet$^{-}$ 16.35，EWC 14.04。差距最小的是 ER
 这一差值与各方法是否依赖任务顺序假设相符：ER 的缓冲池按等分规则构建，与任务先后无关；
 EWC 的重要性权重完全由首个任务决定，顺序一变，约束的对象就变了。
 
+图~\ref{fig:b2dll:curves} 给出了两种顺序下平均驾驶得分与成功率随任务流的整体变化，其中的
+每个点是该阶段结束时在全部 220 条路线上的评测结果。正序任务流中，各方法的曲线在头两三个
+任务上比较平缓，从第四个任务开始整体下滑：冻结主干与 ER 的驾驶得分分别由 74.32\%、77.24\%
+降至 65.34\%、66.38\%，成功率都从 54\% 上下掉到 36\% 左右，且在第 4 阶段到第 5 阶段之间
+出现最陡的一段。EWC 的曲线最平，五个阶段的驾驶得分始终在 74\% 以上，末段只下降 2.88 个
+百分点，这与它在正序下最低的遗忘率一致；PackNet 则在第 3 阶段达到峰值（78.19\%），此后
+回落 7.72 个百分点，与它在末尾两个任务上剩余容量不足的判断吻合。值得注意的是，无论哪种
+方法，正序曲线在最后一个任务（让行）之后都出现明显下探，说明样本量最小的任务排在末位时
+对已有能力的冲击最大。
+
+逆序任务流中曲线形状整体反转：各方法的起点都很低，驾驶得分不超过 47.5\%，成功率只有
+10.9\%--15.5\%，随后随任务推进持续上升。这一上升并不意味着没有遗忘，而是逆序流先给小样本、
+难样本，此时模型尚未具备的能力无从谈起，后续的大样本任务又覆盖了更基础的能力，曲线因而
+表现为“补齐”而不是“衰退”。上升的幅度差异更能说明问题：PackNet 由 43.48\% 升到 77.39\%、
+成功率由 11.36\% 升到 56.36\%，末段反超其余方法；ER 与冻结主干在第 2 阶段就分别达到
+66.97\%、69.53\%，此后都停在 70\% 附近，冻结主干还在第 3 阶段出现回落，说明二者的容量在
+学完前两个任务后已接近饱和；EWC 在第 2 阶段只升到 57.76\%，是五者中最低的，与它用小样本
+首任务估计的 Fisher 信息压制后续更新的现象一致。PackNet$^{-}$ 的曲线从第 3 阶段起几乎走平
+（51.53\%、53.48\%、58.91\%），成功率在 23\%--30\% 之间，对应掩码流程走完但各任务已欠拟合
+的情形。
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\textwidth]{chap3/overallLines2x2.png}
+  \caption{正逆序任务流下不同持续学习方法的驾驶得分与成功率变化曲线}
+  \label{fig:b2dll:curves}
+\end{figure}
+
 % 表 3.4 与表 3.5 的指标块顺序（Vert. -> Hori. -> Overall）与资源开销列参照 [DeLL] Table 2，
 % 数据取自 materials/chap3结果一览.xlsx；本章只评估现有持续学习方法，不列出本文方法
 % 训练开销以 Frozen 为基准归一化：ER 需额外缓存数据（Data x1.35），
@@ -752,14 +780,14 @@ EWC 的重要性权重完全由首个任务决定，顺序一变，约束的对�
       \midrule
       Frozen & $\times$1    & $\times$1 & 41.82 & 32.37 & \textbf{45.60}
                   & 55.95 & 72.09 & 48.09 & 49.00 \\
-      ER          & $\times$1.35 & $\times$1 & 41.52 & 31.11 & 39.26
+      ER          \cite{chaudhry2019tiny} & $\times$1.35 & $\times$1 & 41.52 & 31.11 & 39.26
                   & 60.85 & 72.80 & 47.57 & 49.86 \\
-      PackNet     & $\times$1    & $\times$2 & \underline{34.11} & \textbf{25.75}
+      PackNet     \cite{mallya2018packnet} & $\times$1    & $\times$2 & \underline{34.11} & \textbf{25.75}
                   & \underline{42.81} & \underline{64.15}
                   & \underline{74.46} & \underline{50.65} & \underline{51.64} \\
       PackNet$^{-}$ & $\times$1    & $\times$1 & 43.16 & 33.67 & 37.22 & 56.10
                   & 69.66 & 44.26 & 46.62 \\
-      EWC         & $\times$1    & $\times$1 & \textbf{31.14} & \underline{29.42}
+      EWC         \cite{kirkpatrick2017overcoming} & $\times$1    & $\times$1 & \textbf{31.14} & \underline{29.42}
                   & 42.49 & \textbf{67.54}
                   & \textbf{77.09} & \textbf{55.27} & \textbf{55.43} \\
       \bottomrule
@@ -791,14 +819,14 @@ EWC 的重要性权重完全由首个任务决定，顺序一变，约束的对�
       \midrule
       Frozen & $\times$1    & $\times$1 & 23.34 & 29.12 & 36.93 & \textbf{41.22}
                   & 64.84 & 35.45 & 39.11 \\
-      ER          & $\times$1.35 & $\times$1 & 28.34 & 25.92 & \textbf{44.17} & 38.40
+      ER          \cite{chaudhry2019tiny} & $\times$1.35 & $\times$1 & 28.34 & 25.92 & \textbf{44.17} & 38.40
                   & \underline{66.25} & \underline{38.27} & \textbf{41.52} \\
-      PackNet     & $\times$1    & $\times$2 & 20.97 & \underline{19.18}
+      PackNet     \cite{mallya2018packnet} & $\times$1    & $\times$2 & 20.97 & \underline{19.18}
                   & \underline{38.73} & 38.21
                   & \textbf{66.52} & \textbf{39.36} & \underline{41.16} \\
       PackNet$^{-}$ & $\times$1    & $\times$1 & \textbf{14.13} & \textbf{18.18}
                   & 23.94 & 31.43 & 53.31 & 23.36 & 26.81 \\
-      EWC         & $\times$1    & $\times$1 & \underline{15.18} & 19.53 & 33.39
+      EWC         \cite{kirkpatrick2017overcoming} & $\times$1    & $\times$1 & \underline{15.18} & 19.53 & 33.39
                   & \underline{38.85} & 63.05 & 34.36 & 37.51 \\
       \bottomrule
     \end{tabular}
