@@ -1,4 +1,4 @@
-%=====================================================================
+﻿%=====================================================================
 % 第 2 章 基于鸟瞰图（BEV）表征的可解释端到端驾驶方法（正文约 21–24 页）
 % 素材：[BEVDrive]（IEEE RA-L 2026），[杜博] 第 5 章
 % 边界：本章不得出现 De Haan 刹车指示灯悖论、SCM 因果图、后门路径与 do(·) 算子（留至第 4 章）
@@ -68,6 +68,20 @@ BEV 网格上并行解码，使 2.5 节的两阶段训练能够以显式感知�
 的平均值。对应地，本章在 2.4.1 节以 Transformer 解码器的交叉注意力替代全局池化，在
 2.4.2 节引入目标速度词元把多峰分布条件化为单峰分布。
 
+图~\ref{fig:bev:intro} 给出了一个典型的左转路口场景：交通灯为红灯，且存在一辆抢行闯红灯
+的车辆。若模型仅在隐空间中完成推理，这类场景的失效原因无法被直接观察；而将中间特征解码
+到 BEV 空间后，模型是否正确识别了信号灯状态与前车行为，可以由图中的语义地图直接读出，
+这正是本章引入显式 BEV 表征的出发点。
+
+% 图 2.2 参照 [BEVDrive] Fig.1
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[height=0.55\textheight]{chap2/intro.pdf}
+  \caption{基于 BEV 感知的可解释驾驶示意图}
+  \label{fig:bev:intro}
+\end{figure}
+
 需要说明的是，“多模态”一词在本章出现于两处，含义并不相同：在感知部分指视觉与激光
 雷达两种传感器模态，在规划部分指同一场景下多条合理轨迹所构成的分布多峰性。为避免混淆，
 下文分别表述为“视觉—点云多模态”与“轨迹多模态歧义”。
@@ -95,20 +109,6 @@ $\hat{v}$。在模仿学习的一般设定下，状态分布 $P(s\mid\pi_{\theta
 其中 $N$ 为训练样本数，$a_i^{*}$ 为第 $i$ 个样本的专家动作，本章取航点坐标与目标速度。
 式~\eqref{eq:bev:emp} 是后续各模块共同的优化目标，其差异体现在网络结构对 $\pi_{\theta}$
 的构造方式以及损失项 $\mathcal{L}$ 的具体分解上。
-
-图~\ref{fig:bev:intro} 给出了一个典型的左转路口场景：交通灯为红灯，且存在一辆抢行闯红灯
-的车辆。若模型仅在隐空间中完成推理，这类场景的失效原因无法被直接观察；而将中间特征解码
-到 BEV 空间后，模型是否正确识别了信号灯状态与前车行为，可以由图中的语义地图直接读出，
-这正是本章引入显式 BEV 表征的出发点。
-
-% 图 2.2 参照 [BEVDrive] Fig.1
-
-\begin{figure}[!ht]
-  \centering
-  \includegraphics[width=0.5\textwidth]{chap2/intro.pdf}
-  \caption{基于 BEV 感知的可解释驾驶示意图}
-  \label{fig:bev:intro}
-\end{figure}
 
 \section{多模态BEV特征融合与场景语义感知}
 \label{sec:bev:fusion}
@@ -243,12 +243,12 @@ $\{\vec{F}_i \mid i=\tfrac{1}{4},\tfrac{1}{8},\tfrac{1}{16},\tfrac{1}{32}\}$，
 \label{sec:bev:planning:pid}
 规划头输出的是航点序列 $W=\{p_1,p_2,\ldots,p_N\}$ 与标量目标速度 $v_{\mathrm{target}}$，
 还需将其转换为方向盘的归一化转角、油门与制动指令。若直接用神经网络回归控制量，输出往往
-抖动且不平滑，因此本节设计前瞻级联 PID 控制器完成这一映射，其算法流程如
-图~\ref{fig:bev:pid} 所示。控制器在结构上将横向与纵向完全解耦，以便分别整定参数。
+抖动且不平滑，因此本节设计前瞻级联 PID 控制器完成这一映射，算法流程如
+图~\ref{fig:bev:pid} 所示。控制器将横向与纵向完全解耦，以便分别整定。
 
-\begin{figure}[!ht]
+\begin{figure}[!htbp]
   \centering
-  \includegraphics[height=0.45\textheight]{chap2/PID_new.pdf}
+  \includegraphics[height=0.55\textheight]{chap2/PID_new.pdf}
   \caption{前瞻级联 PID 控制器算法流程图}
   \label{fig:bev:pid}
 \end{figure}
@@ -333,26 +333,93 @@ Leaderboard 2.0 采用 Bench2Drive\cite{Jia2024NeurIPS} 作为主要评测基准
 $512\times1024$ 的前视 RGB 图像、激光雷达点云、GNSS 定位、BEV 语义分割与检测框标注，
 以及目标点与目标速度标签。
 
-评价指标沿用 CARLA 官方榜单与 Bench2Drive 的定义。驾驶得分（Driving Score，DS）是路线
-完成度与违规惩罚的乘积，为综合主指标，
-\begin{equation}\label{eq:bev:ds}\equcaption{驾驶得分}
-  \mathrm{DS}=\frac{1}{N}\sum_{i=1}^{N}R_i\cdot P_i,
-\end{equation}
-其中 $N$ 为评测路线数，$R_i$ 为第 $i$ 条路线的完成度，$P_i\in[0,1]$ 为该路线各类违规
-的累计惩罚系数。路线完成度（Route Completion，RC）为智能体实际行驶距离占路线总长的
-比例，
+Bench2Drive 的路线设计针对长距离评测的固有缺陷。Town05 Long 一类基准把数公里的场景串成
+一条路线，某个普通路口的偶发失误会沿路线连锁放大，最终得分的方差很大，也难以定位失效
+发生在哪类场景；Bench2Drive 则把评测拆成 220 条长度 150 至 600 m 的独立短路线，每条路线
+只考察一类交互，密集覆盖 44 种交互场景、23 种天气光照条件与 12 种城市乡村布局。路线短
+且场景单一，一次失误不会掩盖其他环节的表现，评测结果因此可以直接落到具体的驾驶能力上。
+
+评价指标分为路线级与数据集级两层。记评测路线总数为 $N$，第 $i$ 条路线的总长为 $L_i$，
+智能体在该路线上实际行驶的里程为 $\ell_i$，则单条路线的完成度与数据集层面的路线完成度
+（Route Completion，RC）分别为
 \begin{equation}\label{eq:bev:rc}\equcaption{路线完成度}
-  \mathrm{RC}=\frac{1}{N}\sum_{i=1}^{N}R_i,
+  \mathrm{RC}_i=\frac{\ell_i}{L_i},\qquad
+  \mathrm{RC}=\frac{1}{N}\sum_{i=1}^{N}\mathrm{RC}_i,
 \end{equation}
-取值范围为 $[0,100]$。违规惩罚分（Infraction Score，IS）从理想值 1.0 出发，按碰撞、
-越界、闯红灯等违规逐项扣减，反映行驶过程的安全性，
+取值范围为 $[0,100]$。$\ell_i$ 只统计智能体在触发严重违规被强制终止或超出规定时长之前
+走过的里程，因此 RC 纯粹刻画纵向推进的意愿，不区分推进过程是否安全。
+
+违规惩罚在单条路线内以连乘方式累积。设第 $i$ 条路线上共发生 $M_i$ 次违规，第 $j$ 次违规
+对应的惩罚系数为 $p_{i,j}\in(0,1]$，则单条路线的违规惩罚分与数据集层面的违规惩罚分
+（Infraction Score，IS）分别为
 \begin{equation}\label{eq:bev:is}\equcaption{违规惩罚分}
-  \mathrm{IS}=\frac{1}{N}\sum_{i=1}^{N}\prod_{j=1}^{M_i}p_{i,j},
+  \mathrm{IS}_i=\prod_{j=1}^{M_i}p_{i,j},\qquad
+  \mathrm{IS}=\frac{1}{N}\sum_{i=1}^{N}\mathrm{IS}_i,
 \end{equation}
-其中 $M_i$ 为第 $i$ 条路线上违规事件的数量，$p_{i,j}$ 为单次违规的惩罚系数。成功率
-（Success Rate，SR）为在规定时间内无违规到达终点的路线占比。多能力评测将驾驶技能解耦
-为汇入、超车、紧急制动、让行与交通标志五类，分别统计成功率并取平均，记为多能力平均
-成功率（Multi-Ability Mean）。感知部分采用交并比（IoU）评价 BEV 语义分割与检测的精度。
+其中 $p_{i,j}$ 由 CARLA 官方榜单给定，碰撞动态车辆、碰撞静态设施、碰撞行人、冲出道路
+边界与闯红灯等违规各自对应一个取值，违规越严重取值越小。连乘意味着同一路线上多次违规的
+惩罚相互叠加而非取平均，只要出现一次严重碰撞，该路线的得分就会被压到很低的水平。反过来，
+IS 接近理想值 1.0 说明模型在整个行驶过程中没有发生违规，即遵守了物理边界与交通规则。
+
+驾驶得分（Driving Score，DS）把上述两项合成为单条路线的得分，再在数据集上取平均，
+\begin{equation}\label{eq:bev:ds}\equcaption{驾驶得分}
+  \mathrm{DS}_i=\mathrm{RC}_i\cdot\mathrm{IS}_i
+  =\mathrm{RC}_i\prod_{j=1}^{M_i}p_{i,j},\qquad
+  \mathrm{DS}=\frac{1}{N}\sum_{i=1}^{N}\mathrm{DS}_i,
+\end{equation}
+式~\eqref{eq:bev:ds} 说明两个因子各管一件事：$\mathrm{RC}_i$ 决定该路线最多能拿到多少分，
+$\mathrm{IS}_i$ 决定实际能拿到其中的多少比例。这种乘法结构使两者都无法被单独优化——
+以牺牲安全换取里程的激进策略会被 $\mathrm{IS}_i$ 惩罚，以停滞不前换取零违规的保守策略会
+被 $\mathrm{RC}_i$ 惩罚。本章与后续两章统一以 DS 作为首要指标，原因正在于此。
+
+成功率（Success Rate，SR）比完成度更严格。只有同时满足在规定时间内到达终点、全程零违规、
+零碰撞三条要求的路线才计为成功，SR 为成功路线数占总路线数的比例。与 DS 相比，SR 不区分
+“差一点”与“差很多”，对失败更敏感，因此多能力评测采用成功率而非驾驶得分。多能力评测
+利用短路线的场景隔离性，把 44 种交互场景归并为汇入（Merge）、超车（Overtake）、紧急制动
+（EmgBrake）、让行（GiveWay）与交通标志（TSign）五类，对每类单独统计成功率，再取算术
+平均得到多能力平均成功率（Multi-Ability Mean）。该指标衡量模型在各能力上的均衡程度，
+与 DS 反映的整体水平互补。
+
+为便于与已有工作对比，本章还报告驾驶效率与驾驶舒适度，两项的定义沿用 Bench2Drive 对
+CARLA 内置检查函数的改造口径\cite{Jia2024NeurIPS}。
+
+驾驶效率用于检测模型是否长时间低速行驶。CARLA 官方的检查函数在每条路线上设 4 个检查点，
+把自车速度与当前帧内附近车辆的平均速度相比，并以罚分形式计入驾驶得分；4 个检查点意味着
+两次检查之间要行驶四分之一的路线长度，某一段低速所对应的罚分方差很大，难以反映真实的
+行驶积极性。Bench2Drive 把检查点增加到 20 个，即沿路线每 5\% 设一个点，并把检查结果从
+驾驶得分中剥离。记第 $i$ 个检查点处自车速度与附近车辆的平均速度分别为 $v^{ego}_i$ 与
+$\bar{v}^{near}_i$，速度百分比与驾驶效率分别为
+\begin{equation}\label{eq:bev:eff}\equcaption{驾驶效率}
+  S_i=\frac{v^{ego}_i}{\bar{v}^{near}_i},\qquad
+  \mathrm{EFF}=\frac{1}{N_{chk}}\sum_{i=1}^{N_{chk}}S_i,
+\end{equation}
+其中 $N_{chk}$ 为该路线上实际通过的检查点数。$S_i$ 大于 100\% 表示自车快于周边车辆，
+接近 100\% 表示与车流同速，长时间低于 100\% 说明车辆在阻塞交通。两处异常需要单独处理：
+超过 1000\% 的速度百分比（如车辆从地图图层掉落）会被滤除；车辆若未通过起始 5\% 处的
+检查点，该路线不计入效率统计。效率不参与驾驶得分，只作为行驶积极性的参考。
+
+驾驶舒适度衡量轨迹的平顺程度，判定基准来自人类专家轨迹的统计分布，协议沿用 nuPlan 的
+平顺性度量。对每帧提取六个平顺度变量 $q_k(t)$，逐一与专家数据的上下界比较，全部落在
+区间内该帧才判为平顺，
+\begin{equation}\label{eq:bev:fvs}\equcaption{帧级平顺度判定}
+  \mathrm{FVS}(t)=\prod_{k=1}^{6}
+  \mathbf{1}\big[b^{lo}_k\leq q_k(t)\leq b^{up}_k\big],
+\end{equation}
+六个变量及其专家区间 $[b^{lo}_k,b^{up}_k]$ 依次为：纵向加速度 $[-4.05,2.40]$、横向
+加速度绝对值的最大值 $[-4.89,4.89]$、偏航率 $[-0.95,0.95]$、偏航加速度 $[-1.93,1.93]$、
+冲击的纵向分量 $[-4.13,4.13]$ 与冲击矢量的最大模长 $[-8.37,8.37]$。
+
+直接对整条轨迹逐帧连乘会带来另一个问题：路线越长，只要出现一帧抖动，整条轨迹就被判为
+不平顺，指标退化为对个别时刻的惩罚。Bench2Drive 因此先把轨迹按 20 帧为一段切开，段内
+所有帧都平顺时该段才计为平顺段，再把平顺段数除以总段数，
+\begin{equation}\label{eq:bev:comfort}\equcaption{驾驶舒适度}
+  \mathrm{SG}(s)=\prod_{t\in s}\mathrm{FVS}(t),\qquad
+  \mathrm{CMF}=\frac{1}{N_{seg}}\sum_{s=1}^{N_{seg}}\mathrm{SG}(s),
+\end{equation}
+其中 $N_{seg}$ 为分段总数。按段而非按整条轨迹判定，使指标对局部抖动不敏感，同时仍能
+反映乘客在整段行程中的实际体验。
+
+感知部分采用交并比（IoU）评价 BEV 语义分割与检测的精度。
 
 训练在 4 张 NVIDIA L40 显卡上进行，总批处理大小为 64，学习率在 $3\times10^{-4}$ 至
 $3\times10^{-5}$ 之间按余弦方式衰减，两个阶段各训练 30 个 epoch，全量训练耗时约
@@ -479,6 +546,70 @@ ThinkTwice 的路线完成度达到 95.5\%，但违规惩罚分只有 0.69，最
   \end{tabular}
 \end{table}
 
+上述三张表只给出了驾驶得分、完成度与违规惩罚三类指标。表~\ref{tab:bev:openloop} 进一步
+在开环与闭环两类指标下扩大了对比范围：开环指标取 2 Hz 采样、2 s 时域内的平均 $L_2$ 航点
+误差，闭环指标除驾驶得分与成功率外，还增加了 2.6.1 节定义的驾驶效率与驾驶舒适度。
+
+开环误差与闭环得分之间没有单调关系。DriveTransformer 的平均 $L_2$ 误差为 0.62，是参比
+方法中最低的，驾驶得分却只有 63.46\%；Raw2Drive 的驾驶效率 214.17 在参比方法中最高，
+成功率只有 50.24\%。原因是平均 $L_2$ 只衡量单帧预测轨迹与专家轨迹的几何偏差，模型一旦
+驶离训练分布，偏差会在后续帧中累积，而开环指标无法体现这种累积与纠正过程。反过来，
+驾驶得分的高低也不完全由轨迹精度决定，交互过程中的减速时机与让行判断同样影响结果。
+
+本文方法的平均 $L_2$ 误差 0.55 为全部方法中最低，驾驶得分 87.09\% 与成功率 71.36\% 同为
+最高，开环与闭环两项结论一致；驾驶效率 245.53 也为最高，说明在保证安全的前提下路线推进
+更充分。舒适度一项为 18.59\%，低于 MomAD 的 51.20\% 与 SparseDrive 的 48.63\%，与 HiP-AD
+的 19.36\%、DriveMamba 的 18.77\% 处于同一水平。逐列观察可以发现效率与舒适度之间存在
+明显的取舍：驾驶效率较高的几种方法（Raw2Drive、DriveMoE、HiP-AD 与本文方法，均在 175
+以上）舒适度都在 15 至 23 之间，而舒适度最高的 MomAD 与 SparseDrive 的驾驶得分只有
+47.91\% 与 44.54\%。本文方法在部分路口的横向加速度与偏航率接近专家阈值边界，这是效率
+优先策略的代价，也是后续可以改进的方向。
+
+% 表 2.4 结构参照 [杜博] 表 5.3
+\begin{table}[!htbp]
+  \centering
+  \caption{Bench2Drive 上开环与闭环指标的综合对比}
+  \label{tab:bev:openloop}
+  \begin{threeparttable}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{L|Z|ZZZZ}
+      \toprule
+      \multirow{2}*{Method}
+        & Open-loop Metric & \multicolumn{4}{c}{Closed-loop Metric $\uparrow$} \\
+      \cmidrule(lr){2-2} \cmidrule(lr){3-6}
+      & Avg. $L_2$ $\downarrow$ & Driving Score & Success Rate
+        & Efficiency & Comfortness \\
+      \midrule
+      AD-MLP            & 3.64 & 18.05 &  0.00 &  48.45 & 22.63 \\
+      TCP               & 1.70 & 40.70 & 15.00 &  54.26 & 47.80 \\
+      VAD               & 0.91 & 42.35 & 15.00 & 157.94 & 46.01 \\
+      SparseDrive       & 0.87 & 44.54 & 16.71 & 170.21 & 48.63 \\
+      GenAD             & --   & 44.81 & 15.90 & --     & --    \\
+      UniAD             & 0.73 & 45.81 & 16.36 & 129.21 & 43.58 \\
+      MomAD             & 0.82 & 47.91 & 18.11 & 174.91 & \textbf{51.20} \\
+      EgoFSD            & 0.66 & 60.39 & 31.78 & 180.63 & --    \\
+      DriveTransformer  & 0.62 & 63.46 & 35.01 & 100.64 & 20.78 \\
+      WoTE              & --   & 61.71 & 31.36 & --     & --    \\
+      ThinkTwice        & 0.95 & 62.44 & 31.23 &  69.33 & 16.22 \\
+      DriveAdapter      & 1.01 & 64.22 & 33.08 &  70.22 & 16.01 \\
+      DriveMamba        & 0.70 & 66.82 & 37.73 & 152.91 & 18.77 \\
+      DiffAD            & 1.55 & 67.92 & 38.64 & --     & --    \\
+      Raw2Drive         & --   & 71.36 & 50.24 & 214.17 & 22.42 \\
+      DriveMoE          & 1.01 & 74.22 & 48.64 & 175.96 & 15.31 \\
+      HiP-AD            & 0.69 & 86.77 & 69.09 & 203.12 & 19.36 \\
+      \midrule
+      BEVDrive-E2E (Ours) & \textbf{0.55} & \textbf{87.09} & \textbf{71.36}
+        & \textbf{245.53} & 18.59 \\
+      \bottomrule
+    \end{tabular}
+    \begin{tablenotes}
+      \footnotesize
+      \item 注：Avg. $L_2$ 为 2 Hz 采样下 2 s 内轨迹点的平均预测误差；粗体表示该列的
+        最优结果；-- 表示原文未报告该项。
+    \end{tablenotes}
+  \end{threeparttable}
+\end{table}
+
 \subsection{消融实验与分析}
 \label{sec:bev:exp:ablation}
 % 写作要点：DEV10 8 行消融、逐类分割 IoU 与每公里碰撞统计，
@@ -494,7 +625,7 @@ ThinkTwice 的路线完成度达到 95.5\%，但违规惩罚分只有 0.69，最
 去除 HBFM 后驾驶得分降至 77.21。两阶段训练与交叉注意力机制的价值体现在对 BEV 特征潜力的
 挖掘上，去除后驾驶得分分别为 80.44 与 84.60。
 
-% 表 2.4 结构参照 [BEVDrive] Table IV
+% 表 2.5 结构参照 [BEVDrive] Table IV
 \begin{table}[!htbp]
   \centering
   \caption{CARLA 基准测试 DEV10 上的消融实验}
@@ -535,7 +666,7 @@ ThinkTwice 的路线完成度达到 95.5\%，但违规惩罚分只有 0.69，最
 成功率相应由 84.21\% 与 67.27\% 提升至 87.09\% 与 71.36\%。在路线完成能力基本相当的
 前提下，碰撞次数的减少是驾驶得分提升的主要来源。
 
-% 表 2.5 结构参照 [BEVDrive] Table V（表头整体竖排）
+% 表 2.6 结构参照 [BEVDrive] Table V（表头整体竖排）
 \begin{table}[!htbp]
   \centering
   \caption{Bench2Drive 基准测试的逐类别 BEV 语义分割交并比得分 [\%]}
@@ -565,7 +696,7 @@ ThinkTwice 的路线完成度达到 95.5\%，但违规惩罚分只有 0.69，最
   \end{threeparttable}
 \end{table}
 
-% 表 2.6 结构参照 [BEVDrive] Table VI
+% 表 2.7 结构参照 [BEVDrive] Table VI
 \begin{table}[!htbp]
   \centering
   \caption{Bench2Drive 基准测试的碰撞违规对比结果。每公里的碰撞违规：与静态设施碰撞（Stat.）、行人碰撞（Ped.）和车辆碰撞（Veh.）}
