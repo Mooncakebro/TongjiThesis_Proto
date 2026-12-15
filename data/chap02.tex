@@ -329,7 +329,8 @@ Town05 Long 与 Longest6 作为测试基准，训练数据由基于强化学习�
 TransFuser\cite{chitta2022transfuser}、TCP\cite{wu2022trajectory} 等工作的设置保持一致。
 Leaderboard 2.0 采用 Bench2Drive\cite{Jia2024NeurIPS} 作为主要评测基准，并在 DEV10
 \cite{jia2025drivetransformer} 上完成消融实验，训练数据由 PDM-Lite 专家
-\cite{sima2024drivelm} 在 Town12 与 Town13 上采集。每一帧样本包含分辨率为
+\cite{sima2024drivelm} 在 Town12 与 Town13 上采集，已有的分析表明专家的驾驶风格会显著
+影响下游策略的性能\cite{Zimmerlin2024ArXiv}。每一帧样本包含分辨率为
 $512\times1024$ 的前视 RGB 图像、激光雷达点云、GNSS 定位、BEV 语义分割与检测框标注，
 以及目标点与目标速度标签。
 
