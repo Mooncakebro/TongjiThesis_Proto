@@ -169,7 +169,7 @@ Ruan\cite{ruan2024causality}进一步在自动驾驶语境下剖析了不可观�
 现有持续学习方法通常划分为架构策略、正则化策略与回放策略三大流派
 \cite{parisi2019continual,van2022three,luo2020appraisal}。
 
-架构策略（Architectural Strategies）通过动态扩展或切分网络结构，在参数空间内物理隔离不
+基于架构的策略（Architecture-based）通过动态扩展或切分网络结构，在参数空间内物理隔离不
 同任务之间的梯度干扰。渐进式神经网络（Progressive Neural Networks，PNN）
 \cite{rusu2016progressive}为每个新任务分配独立的网络列，并通过横向连接复用历史任务特
 征；专家门（Expert Gate）\cite{aljundi2017expert}为各任务训练专用专家网络，并利用自编码
@@ -180,7 +180,7 @@ Ruan\cite{ruan2024causality}进一步在自动驾驶语境下剖析了不可观�
 但其单任务可用容量在训练前即被剪枝比例静态限定，难以随开放环境中任务复杂度与数量的变
 化灵活调整。
 
-正则化策略（Regularization Strategies）保持网络结构不变，通过在损失函数中施加约束项来抑
+基于正则化的策略（Regularization-based）保持网络结构不变，通过在损失函数中施加约束项来抑
 制关键参数或历史功能响应的剧烈偏移。在权重正则化方向，弹性权重巩固（Elastic Weight
 Consolidation，EWC）\cite{kirkpatrick2017overcoming}借助 Fisher 信息矩阵量化各参数对历
 史任务的重要性，对重要参数的偏离施加二次惩罚；记忆感知突触（Memory Aware Synapses，
@@ -193,7 +193,7 @@ MAS）\cite{aljundi2018memory}则依据模型输出对参数扰动的敏感度�
 尽网络可塑性；另一方面，当早期任务样本稀缺导致重要性估计或旧教师模型本身不可靠时，刚
 性约束反而会引发严重负迁移。
 
-回放策略（Replay Strategies）通过留存部分历史样本或合成伪样本，在学习新任务时重温旧分
+基于回放的策略（Replay-based）通过留存部分历史样本或合成伪样本，在学习新任务时重温旧分
 布以抵消参数漂移。经验回放（Experience Replay，ER）\cite{chaudhry2019tiny}将当前任务批
 次与固定容量情景记忆缓冲池中采样的历史批次联合更新，实现简洁而稳健的防遗忘效果；梯度
 情景记忆（Gradient Episodic Memory，GEM）\cite{lopez2017gradient}则利用历史样本约束当
