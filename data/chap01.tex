@@ -29,6 +29,13 @@ Autonomous Driving，E2E-AD）范式应运而生。该范式摒弃了人为设�
 的可微深度神经网络，直接将多模态传感器观测映射为未来规划轨迹或底层控制指令，实现了由
 “规则驱动、局部调优”向“数据驱动、全局优化”的跨越\cite{hu2023planning,jiang2023vad}。
 
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=0.72\textwidth]{chap1_modular_vs_e2e.png}
+  \caption{模块化自动驾驶系统与端到端自动驾驶系统对比}
+  \label{fig:intro:modular}
+\end{figure}
+
 近年来，依托高保真闭环仿真环境\cite{Dosovitskiy17}以及大规模多能力评测基
 准Bench2Drive\cite{Jia2024NeurIPS}，基于模仿学习（Imitation Learning，IL）的端到
 端驾驶模型取得了长足进步。通过结合跨模态注意力融合\cite{chitta2022transfuser,Jaeger2023ICCV}、
