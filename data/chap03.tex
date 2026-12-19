@@ -622,9 +622,9 @@ $1-(1-0.5)^{5}\approx 96.9\%$，充分覆盖了网络容量。此外，标
 
 正则化策略在不改变网络结构且不留存历史样本的前提下，通过在
 损失函数中附加约束项抑制旧知识退化，主要分为权重正则化
-与功能蒸馏正则化两类。前者的代表是弹性权重巩固 (Elastic Weight Consolidation，EWC
-\cite{kirkpatrick2017overcoming})，后者的代表是无遗忘学习 (Learning without Forgetting，LwF
-\cite{li2017learning})。
+与功能蒸馏正则化两类。前者的代表是弹性权重巩固 （Elastic Weight Consolidation，
+EWC）\cite{kirkpatrick2017overcoming}，后者的代表是无遗忘学习 
+（Learning without Forgetting，LwF）\cite{li2017learning}。
 
 本章选取 EWC 作为正则化代表方法，主要考量在于基座架构的公平性。
 标准 LwF 依赖输出概率分布之间的 KL 散度构建蒸馏约束，而统一
@@ -701,7 +701,7 @@ $\frac{\lambda}{2}\sum_w F_w^{\Sigma}\big(\theta_w-G_w^{\Sigma}/(F_w^{\Sigma}+\e
 全部基线实验均在 4 张 NVIDIA L40 显卡上基于分布式数据并行框
 架开展，单卡批次大小为 16，总批次大小为 64，随机种子固定为
 0。优化器采用结合零冗余优化器（Zero Redundancy Optimizer）的
-AdamW，权重衰减 0.01），初始学习率
+AdamW，权重衰减 （0.01），初始学习率
 为 $3\times10^{-4}$，并配合带热重启的余弦退火调度策略
 动态调整学习率。每个新任务开
 始前均重置优化器状态与学习率调度器，避免上一任务的调度轨迹
