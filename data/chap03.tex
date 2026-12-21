@@ -627,7 +627,7 @@ EWC）\cite{kirkpatrick2017overcoming}，后者的代表是无遗忘学习
 （Learning without Forgetting，LwF）\cite{li2017learning}。
 
 本章选取 EWC 作为正则化代表方法，主要考量在于基座架构的公平性。
-标准 LwF 依赖输出概率分布之间的 KL 散度构建蒸馏约束，而统一
+标准 LwF 依赖输出概率分布之间的 KL 散度（Kullback-Leibler Divergence）构建蒸馏约束，而统一
 基座 Transfuser++ 的 GRU 规划头输出确定性二维路点坐标，无法
 直接构造分布级蒸馏；若强行替换规划头结构则会破坏与其余基线
 的架构一致性。相比之下，EWC 仅基于参数梯度统计施加约束，对
