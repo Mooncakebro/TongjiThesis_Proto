@@ -48,31 +48,147 @@
 
 % 定义中英文摘要和关键字
 \begin{cabstract}
-  \LaTeX~是常用的排版软件之一，能够输出高质量的学术出版物。
-  \tongjithesis{}~是基于~\LaTeX~的模板，历经多次改进。本次改进的主要贡献如下：
-  
-  \begin{enumerate}[1.]
-    \item 将平台迁移到 \emph{vscode}；
-    \item 适配最新的同济大学硕士学位论文要求；
-    \item 添加了包括 \emph{tikz}、\emph{algorithm2e} 等宏包的支持。
+随着深度学习与多模态感知技术的发展，自动驾驶已成为具身智能在真实物理环境中交互决策的典型应用。
+为克服传统模块化架构的级联误差与信息损耗，端到端自动驾驶通过统一网络实现感知与规划的联合优化，
+已成为该领域的主流范式。然而，现有模型多依赖离线静态数据分布假设，在应对动态、开放的复杂交通环境时，仍面临三大核心挑战：
+一是表征能力受限与决策黑盒，导致复杂场景下可靠性不足且难以归因；
+二是闭环持续学习评测基准缺失，致使主流持续学习范式的性能边界与失效机理尚不明确；
+三是非平稳数据流下的 “灾难性遗忘”与“因果混淆”相互耦合，严重制约系统的持续演进。
+
+针对上述挑战，本文依托 CARLA 闭环仿真平台，沿着 “显式表征筑基、闭环基准立尺、知识空间破局” 的递进脉络开展研究，
+构建了兼顾可解释决策与持续演进能力的端到端自动驾驶方法及评测体系。本文的主要研究成果与创新点如下：
+
+\begin{enumerate}[1.]
+    \item 针对端到端驾驶模型表征能力受限、可解释性缺失及复杂场景决策可靠性不足的问题，
+    提出了基于显式鸟瞰图（BEV）表征的可解释端到端驾驶框架 BEVDrive-E2E。该框架将前视
+    图像与激光雷达点云对齐至 BEV 空间，并设计混合架构 BEV 特征融合模块（HBFM），互补利用自注意力的
+    全局建模能力与特征金字塔网络的局部聚合能力。在中间层并行解码语义分割与目标检测，构建
+    紧凑统一的语义 BEV 地图，为规划提供显式几何语义约束。在规划端，基于 Transformer 解码器
+    自回归预测未来路点，借助交叉注意力保留空间结构，并引入目标速度解耦预测缓解路点规划
+    歧义，配合前瞻级联 PID 控制器实现平稳的车辆控制。训练上采用感知预训练与联合微调
+    两阶段策略，抑制多任务负迁移。多项 CARLA 闭环基准测试表明，该方法提升了远距离小目标
+    感知精度并降低了碰撞违规，在综合驾驶性能与多能力均衡性上取得领先表现，并支持直观的
+    决策审计与失效归因。
+
+    \item 针对闭环端到端驾驶缺乏持续学习评测基准的问题，依托 Bench2Drive 生态构建了
+    多能力持续学习基准 B2D-LL。该基准按五类解耦驾驶技能重构流式任务，设计了数据量递减、
+    难度递增的正序主基准与少样本冷启动的逆序辅助序列，分别考察抗遗忘能力、可塑性与任务
+    顺序鲁棒性。评价体系围绕评测矩阵构建了涵盖时序稳定性、知识迁移性与闭环驾驶性能的
+    三维指标，以全面刻画持续学习过程。同时，基于开源基座 Transfuser++ 系统适配并评估了
+    冻结主干、经验回放、网络架构隔离与正则化约束四类经典范式。正逆序闭环实验揭示了现有
+    方法在顺序敏感性、资源开销与知识组织上的共性局限，为后续研究提供了公平可复现的
+    评测标尺。
+
+    \item 针对开放非平稳任务流下灾难性遗忘与因果混淆的耦合难题，提出了基于结构化知识
+    空间的因果去混淆持续学习框架 DeLL。该框架引入狄利克雷过程混合模型（DPMM），动态构建
+    隐式特征与显式轨迹双知识空间，无需预设类别数量或缓存海量历史数据，即可实现知识的
+    隔离存储与自适应扩展。依据因果推断中的前门调节理论，设计级联因果特征增强模块，以
+    知识锚点作为中介变量阻断不可观测混淆因子的后门干扰。同时，构建由动态轨迹锚点驱动的
+    非自回归演化式轨迹解码器，以并行模式选择与偏移修正缓解传统自回归解码的容量刚性与
+    误差累积。此外，提出优势锚定的自适应蒸馏策略（A3D），依据冻结旧模型相对当前新模型的
+    实测优势动态调节对齐强度，抑制固定权重蒸馏引发的负迁移。在 B2D-LL 与 Bench2Drive
+    基准上的实验表明，DeLL 有效降低了灾难性遗忘，提升了跨任务迁移能力与顺序鲁棒性，
+    并在全量静态设定下取得领先的闭环驾驶性能。
   \end{enumerate}
 
-  感谢使用！
+  综上所述，本论文完成了从显式可解释表征、闭环持续学习评测基准到因果去混淆持续学习框架
+  的研究工作，将持续学习视角由参数保护与样本重访拓展至知识的结构化组织与跨场景复用，
+  为安全可信、具备长期环境适应能力的端到端自动驾驶系统提供了算法方案、评测基础与理论支撑。
 \end{cabstract}
 
-\ckeywords{LaTeX, 毕业论文, 模板, 同济大学}
+\ckeywords{端到端自动驾驶, 鸟瞰图感知, 可解释决策, 持续学习, 因果推断}
 
 \begin{eabstract}
-  \LaTeX~is the most popular typesetting system for academic writing.
-  \tongjithesis{}~is a~\LaTeX~template for Tongji University. The main contributions of this modification are as follows:
+  With the development of deep learning and multi-modal perception, autonomous
+  driving has become a representative application of embodied intelligence for
+  interactive decision-making in real physical environments. To overcome cascading
+  errors and information loss in traditional modular architectures, end-to-end
+  autonomous driving jointly optimizes perception and planning within a unified
+  network, becoming the mainstream paradigm in this field. However, existing models
+  largely rely on offline static data distribution assumptions and still face three
+  core challenges in dynamic, open, and complex traffic environments. First, limited
+  representational capacity and ``black-box'' decision-making lead to insufficient
+  reliability in complex scenarios and hinder attribution. Second, the lack of
+  closed-loop evaluation benchmarks for continual learning leaves the performance
+  boundaries and failure mechanisms of mainstream continual learning paradigms
+  unclear. Third, ``catastrophic forgetting'' and ``causal confusion'' under
+  non-stationary data streams are mutually coupled, severely constraining continual
+  system evolution.
+
+  To address these challenges, this thesis conducts research on the CARLA
+  closed-loop simulation platform along a progressive pipeline of building explicit
+  representations, establishing closed-loop benchmarks, and leveraging knowledge
+  spaces, developing an end-to-end autonomous driving methodology and evaluation
+  system that supports both interpretable decision-making and continual evolution.
+  The main contributions and innovations of this thesis are as follows:
 
   \begin{enumerate}[1.]
-    \item Migrate the platform to \emph{vscode};
-    \item Adapt to the latest requirements of the master's thesis of Tongji University;
-    \item Add support for packages such as \emph{tikz} and \emph{algorithm2e}.
+    \item To address limited representational capacity, lack of interpretability, and
+    insufficient decision reliability in complex scenarios, this thesis proposes
+    BEVDrive-E2E, an interpretable end-to-end driving framework based on explicit
+    Bird's Eye View (BEV) representations. The framework aligns front-view images and
+    LiDAR point clouds into the BEV space and designs a Hybrid BEV Fusion Module
+    (HBFM) that complementarily combines global modeling via self-attention with local
+    multi-scale aggregation via a Feature Pyramid Network. At the intermediate layer,
+    semantic segmentation and object detection are decoded in parallel to construct a
+    compact, unified semantic BEV map, providing explicit geometric and semantic
+    constraints for planning. For planning, a Transformer decoder autoregressively
+    predicts future waypoints while preserving spatial structure via cross-attention;
+    decoupled target speed prediction mitigates waypoint planning ambiguity, and a
+    look-ahead cascade PID controller achieves smooth vehicle control. A two-stage
+    training strategy of perception pre-training and joint fine-tuning is adopted to
+    suppress multi-task negative transfer. Extensive tests on multiple CARLA
+    closed-loop benchmarks demonstrate that this method improves perception accuracy
+    for distant and small objects, reduces collision infractions, achieves leading
+    overall driving performance and multi-ability balance, and supports intuitive
+    decision auditing and failure attribution.
+
+    \item To address the lack of continual learning benchmarks for closed-loop
+    end-to-end driving, this thesis constructs B2D-LL, a multi-ability continual
+    learning benchmark built upon the Bench2Drive ecosystem. The benchmark reorganizes
+    streaming tasks across five decoupled driving skills, designing a forward primary
+    benchmark with decreasing data volume and increasing difficulty alongside a reverse
+    auxiliary sequence with a few-shot cold start to evaluate anti-forgetting
+    capability, plasticity, and task-order robustness. Its evaluation framework centers
+    on an evaluation matrix and defines three-dimensional metrics covering temporal
+    stability, knowledge transfer, and closed-loop driving performance to
+    comprehensively characterize the continual learning process. Meanwhile, four
+    classic paradigms, including frozen backbone, experience replay, architectural isolation,
+    and regularization constraints, are systematically adapted and evaluated on the
+    open-source Transfuser++ base model. Closed-loop experiments under both forward
+    and reverse sequences reveal shared limitations of existing methods in order
+    sensitivity, resource overhead, and knowledge organization, providing a fair and
+    reproducible evaluation yardstick for subsequent research.
+
+    \item To tackle the coupled challenges of catastrophic forgetting and causal
+    confusion under open, non-stationary task streams, this thesis proposes DeLL, a
+    Deconfounded Lifelong Learning framework based on structured knowledge spaces. The
+    framework introduces a Dirichlet Process Mixture Model (DPMM) to dynamically
+    construct dual knowledge spaces for implicit features and explicit trajectories,
+    enabling isolated knowledge storage and adaptive expansion without predefining the
+    number of categories or caching massive historical data. Guided by front-door
+    adjustment theory in causal inference, a cascaded causal feature enhancement module
+    employs knowledge anchors as mediators to block back-door interference from
+    unobserved confounders. Meanwhile, a non-autoregressive evolutionary trajectory
+    decoder driven by dynamic trajectory anchors uses parallel mode selection and
+    offset refinement to alleviate the capacity rigidity and error accumulation of
+    traditional autoregressive decoders. Furthermore, an Advantage-Anchored Adaptive
+    Distillation (A3D) strategy dynamically modulates alignment strength according to
+    the empirically measured advantage of the frozen old model over the current new
+    model, suppressing negative transfer induced by fixed-weight distillation.
+    Experiments on the B2D-LL and Bench2Drive benchmarks show that DeLL effectively
+    reduces catastrophic forgetting, improves cross-task transfer and order robustness,
+    and achieves leading closed-loop driving performance under the full-data static
+    setting.
   \end{enumerate}
 
-  Thanks for using!
+  In summary, this thesis completes a cohesive line of research spanning explicit
+  interpretable representations, a closed-loop continual learning benchmark, and a
+  causally deconfounded continual learning framework. It broadens the continual
+  learning perspective from parameter protection and sample rehearsal to structured
+  knowledge organization and cross-scene reuse, providing algorithmic solutions, an
+  evaluation foundation, and theoretical support for safe, trustworthy, and long-term
+  adaptive end-to-end autonomous driving systems.
 \end{eabstract}
 
-\ekeywords{LaTeX, thesis, template, tongji-university}
+\ekeywords{end-to-end autonomous driving, bird's eye view perception, interpretable decision-making, continual learning, causal inference}
