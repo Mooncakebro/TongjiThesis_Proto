@@ -100,7 +100,8 @@ CL，亦称终身学习，Lifelong Learning，LL）能力，使其能够像人�
 式，通过拟合专家演示中传感器观测与驾驶动作的映射关系，长期占据端到端自动驾驶的主导地
 位。早期代表性工作着力于借助特权信息蒸馏（Privileged Distillation）降低纯视觉学习的难
 度。LBC（Learning by Cheating）\cite{chen2020learning}首先训练一个可访问真值地图与环境状
-态的教师网络，再由仅依赖摄像头输入的学生网络模仿教师策略；LAV（Learning from All
+态的教师网络，再由仅依赖摄像头输入的学生网络模仿教师策略，其两阶段蒸馏流程如
+图~\ref{fig:intro:lbc} 所示；LAV（Learning from All
 Vehicles）\cite{chen2022learning}进一步将监督信号扩展至场景内所有交通参与者的运动轨迹，
 以更充分地学习多智能体交互规律；TCP（Trajectory-Guided Control Prediction）
 \cite{wu2022trajectory}则提出轨迹预测与直接控制双分支协同框架，并结合不确定性估计在置
@@ -109,34 +110,68 @@ Learning，RL）训练的教师智能体 Roach\cite{zhang2021end} 与基于规�
 PDM-Lite\cite{sima2024drivelm} 分别成为 CARLA Leaderboard 1.0 与 2.0 闭环基准中的主
 流数据底座。
 
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{chap1_lbc.png}
+  \caption{LBC 方法架构图}
+  \label{fig:intro:lbc}
+\end{figure}
+
 随着传感器配置向相机与激光雷达（LiDAR）协同演进，如何在统一空间内实现异构多模态信息
 的有效融合成为提升端到端感知与决策上限的关键。早期方法多采用简单通道拼接或逐元素融合，
 难以刻画远距离全局上下文。Transformer 架构的引入重塑了多模态融合范式：TransFuser
 \cite{chitta2022transfuser}首次利用多尺度跨模态自注意力机制在图像与激光雷达点云分支之
-间交互全局特征；TransFuser++\cite{Jaeger2023ICCV}在此基础上引入基
+间交互全局特征，如图~\ref{fig:intro:transfuser} 所示；TransFuser++\cite{Jaeger2023ICCV}在此基础上引入基
 于 Transformer 解码器的空间保留池化与离散目标速度分类，并系统剖析了端到端驾驶模型对
 导航目标点外推和轨迹多模态平均的隐性偏置；InterFuser\cite{shao2023safety}则利用
-Transformer 编码器融合多视角图像与点云，借助解码器输出有序航点与安全约束。然而，相机
-捕获的二维透视视图（Perspective View，PV）与激光雷达获取的三维点云存在天然的视角错位，
+Transformer 编码器融合多视角图像与点云，借助解码器输出有序航点与安全约束。
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{chap1_transfuser.png}
+  \caption{TransFuser 方法架构图}
+  \label{fig:intro:transfuser}
+\end{figure}
+
+然而，相机捕获的二维透视视图（Perspective View，PV）与激光雷达获取的三维点云存在天然的视角错位，
 直接进行特征交互容易削弱物体的几何尺度与相对距离度量。为此，鸟瞰图（BEV）空
 间表征逐渐发展为连接多源传感器感知与下游规划决策的桥梁
-\cite{li2023delving,ma2024vision}。在视觉向 BEV 的视角转换中，LSS（Lift-Splat-Shoot）
+\cite{li2023delving,ma2024vision}。
+在视觉向 BEV 的视角转换中，LSS（Lift-Splat-Shoot）
 \cite{philion2020lift}通过预测像素级隐式深度分布将二维特征抬升至三维视锥再池化至水平网
-格；BEVDet\cite{huang2021bevdet}与 BEVFormer\cite{li2024bevformer}进一步在三维目标检
+格，图~\ref{fig:intro:lss} 展示了其数据管线；E2E-Parking\cite{li2024parkinge2e,yang2024e2e}
+进一步讲这种范式拓展至泊车场景；
+BEVDet\cite{huang2021bevdet}与 BEVFormer\cite{li2024bevformer}进一步在三维目标检
 测框架与时空可变形注意力建模上完善了该路线；DVT（Decoupled Dual-Branch View
 Transformation）\cite{du2024dvt}则针对透视投影在平坦路面与非平坦障碍物上几何畸变机理的
 差异，提出双分支解耦视图变换以提升复杂场景的分割精度。将多源观测统一映射至与规划坐标
 系一致的 BEV 平面，不仅消除了透视尺度歧义，也为构建物理语义可读的中间决策表征创造了
 条件。
 
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{chap1_lss.png}
+  \caption{LSS 方法架构图}
+  \label{fig:intro:lss}
+\end{figure}
+
 在统一表征之上，近期研究进一步向规划导向的多任务联合优化、可解释决策及高效生成架构演
-进。一类工作致力于在共享表征空间内联合优化感知、预测与规划子任务：UniAD（Unified
+进。一类工作致力于在共享表征空间内联合优化感知、预测与规划子任务：如图~\ref{fig:intro:uniad} 所示，UniAD（Unified
 Autonomous Driving）\cite{hu2023planning}以规划为最终目标，通过查询机制串联目标检测、跟
-踪、建图、运动预测与占用预测；VAD（Vectorized Autonomous Driving）\cite{jiang2023vad}
-采用全向量化场景表征显著提升了规划效率；E2E-Parking\cite{li2024parkinge2e,yang2024e2e}
-将该端到端规划范式拓展至复杂泊车场景；DriveTransformer\cite{jia2025drivetransformer}则
-在单一统一 Transformer 主干中实现了感知、预测与规划的并行交互。另一类工作直面端到端
-模型的“黑盒”质疑，重点提升决策过程的透明度与安全性：NEAT（Neural Attention Fields）
+踪、建图、运动预测与占用预测；DriveTransformer\cite{jia2025drivetransformer}则
+在单一统一 Transformer 主干中实现了感知、预测与规划的并行交互。
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{chap1_uniad.png}
+  \caption{UniAD 方法架构图}
+  \label{fig:intro:uniad}
+\end{figure}
+
+另一类工作直面端到端
+模型的“黑盒”质疑，重点提升决策过程的透明度与安全性：VAD（Vectorized Autonomous Driving）\cite{jiang2023vad}
+采用全向量化场景表征显著提升了规划效率，如图~\ref{fig:intro:vad} 所示；
+NEAT（Neural Attention Fields）
 \cite{chitta2021neat}通过神经注意力场构建连续可读的中间空间表征；PlanT（Planning
 Transformer）\cite{renz2022plant}基于对象级表征提供可追溯的规划注意力依据；ThinkTwice
 \cite{jia2023think}设计两阶段解码器对候选轨迹进行提议与细化；ORION\cite{fu2025orion}
@@ -148,6 +183,13 @@ Transformer）\cite{renz2022plant}基于对象级表征提供可追溯的规划�
 即用适配；SimLingo\cite{Renz2025cvpr}融合大语言模型实现闭环驾驶与语言—动作对齐；
 DiffAD\cite{wang2025diffad}与 DiffusionDrive\cite{liao2025diffusiondrive}则引入扩散模
 型（Diffusion Models），以概率去噪采样应对复杂路口的轨迹多模态分布。
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{chap1_vad.png}
+  \caption{VAD 方法架构图与全向量化场景表征}
+  \label{fig:intro:vad}
+\end{figure}
 
 尽管上述研究在静态基准上取得了显著突破，现有端到端自动驾驶方法仍存在两类深层瓶颈。其
 一，在表征与可解释规划层面，多数模型仍依赖隐式特征直连感知与规划，即便引入语义分割、
@@ -174,7 +216,14 @@ Ruan\cite{ruan2024causality}进一步在自动驾驶语境下剖析了不可观�
 持续学习旨在使模型能够在按时间顺序到达的非平稳任务流中不断吸收新知识，同时稳定保留已
 习得的能力，其核心挑战在于克服灾难性遗忘并在稳定性与可塑性之间取得平衡。围绕上述目标，
 现有持续学习方法通常划分为架构策略、正则化策略与回放策略三大流派
-\cite{parisi2019continual,van2022three,luo2020appraisal}。
+\cite{parisi2019continual,van2022three,luo2020appraisal}，如图~\ref{fig:intro:cl} 所示。
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.68\textwidth]{chap1_3_cl_methods.png}
+  \caption{传统持续学习三大流派示意图}
+  \label{fig:intro:cl}
+\end{figure}
 
 基于架构的策略（Architecture-based）通过动态扩展或切分网络结构，在参数空间内物理隔离不
 同任务之间的梯度干扰。渐进式神经网络（Progressive Neural Networks，PNN）
@@ -221,7 +270,7 @@ Learning，EEIL）\cite{castro2018end}进一步结合随机样本留存、多层
 在持续学习的理论与具身智能评测层面，Benavides-Prado 等人\cite{benavides2022theory}从理
 论上剖析了持续学习中跨任务知识迁移的成立条件；Lopez-Paz 等人\cite{lopez2017gradient}提
 出的平均精度与遗忘度量体系被后续研究广泛采用；Meng 等人\cite{meng2025preserving}在机器
-人终身强化学习中展示了对已有技能知识的显式保留与动态组合。在基准建设方面，Liu 等人构
+人终身强化学习中展示了对已有任务知识的显式保留与动态组合。在基准建设方面，Liu 等人构
 建的 LIBERO 基准\cite{liu2023libero}面向机器人操作任务系统评测持续学习与知识迁移能力，
 但其面向桌面级机械臂操作，在环境开放度、感知维度与高维连续闭环控制特性上与城市自动驾
 驶存在显著差异。
@@ -243,7 +292,125 @@ nuPlan\cite{Karnchanachari2024nuplan} 与 Waymax\cite{Gulino2024waymax} 主要�
 
 \subsection{结构化知识表征研究现状}
 \label{sec:intro:related:knowledge}
-% 本节内容待补：知识表征方法综述与本文章节中术语（智能体记忆/结构化知识空间）的衔接。
+
+除了在训练优化层面通过权重保护、结构隔离或样本回放缓解遗忘外，如何对历史信息与
+经验知识本身进行有效组织、存储与复用，同样是提升智能体
+长期适应能力的重要途径。依据知识载体的存在形式，现有智能体知识组织方法通常划分
+为明文（Token-level）、参数化（Parametric）与隐状态（Latent）三大类别
+\cite{hu2026memory}。
+
+明文类方法将交互历史、事实与经验存储为外部可访问、可修改的离散单元，如文本块、
+摘要、图谱等，并依据单元间拓扑关系逐步由一维扁平池演进至二维平
+面图与三维分层结构，如图~\ref{fig:intro:token} 所示。
+在一维扁平与摘要层面，Packer 等人提出
+的 MemGPT\cite{packer2023memgpt} 借鉴操作系统虚拟内存机制，将受限的主上下文
+与外部持久化存储解耦并按需调度；Lee 等人提出的 ReadAgent\cite{lee2024readagent}
+将长文本按自然语义边界分页切分并生成文本主旨摘要，在需要细节时回查对应原文页面；
+% Chhikara 等人提出的 Mem0\cite{chhikara2025mem0} 构建了可扩展的长时记忆提取与
+% 增删改更新流程，并在扩展版本 Mem0$^g$ 中引入实体—关系图结构。
+在二维图谱与多模
+态组织层面，Xu 等人提出的 A-MEM\cite{xu2025amem} 以卡片式笔记封装记忆条目，并
+随新信息写入动态建立和修订条目间的语义关联网络；M3-Agent\cite{ICLR2026_ec370e88}
+面向连续音视频输入构建以实体为中心的多模态记忆图，将情景记忆与语义记忆统一挂接
+于持久化实体节点，并利用权重投票机制化解跨片段冲突。
+在三维分层拓扑层面，Edge
+等人提出的 GraphRAG\cite{edge2025graphrag} 从源文档抽取实体知识图谱，借助社区
+检测递归构建多层级社区摘要索引；
+% Jiménez Gutiérrez 等人提出的 HippoRAG
+% \cite{gutierrez2024hipporag} 将开放知识图谱与底层文本段落库解耦为双层结构，结
+% 合个性化 PageRank 算法执行多跳联想检索；
+Rasmussen 等人提出的 Zep
+\cite{rasmussen2025zep} 则将历史信息组织为包含情景、语义与社区子图的三层时序知
+识图谱，并通过双时间戳标注记录事实演化。
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{chap1_token-level.png}
+  \caption{三种拓扑关系的明文类知识组织方法}
+  \label{fig:intro:token}
+\end{figure}
+
+参数化类方法不依赖显式外部文本库，而是将知识直接编码进模型原始权重空间，或挂载
+于独立的外部辅助参数模块中，在前向计算时隐式调用。
+在内部参
+数编辑方面，Mitchell 等人提出的 MEND\cite{mitchell2022mend} 训练轻量级辅助网络
+对微调梯度进行分解与修正，以单步更新定向修改模型内部知识；Meng 等人提出的 ROME
+\cite{meng2022rome} 借助因果追踪定位前馈网络中存储事实关联的权重位置，并执行秩
+一更新写入新事实；同一团队提出的 MEMIT\cite{meng2023memit} 进一步引入多层残差分
+配与批量闭式更新，支持同时修改大量事实关联。
+在外部适配器与门控隔离方面，Wang
+等人提出的 WISE\cite{wang2024wise} 在主模型之外设置旁路参数记忆，并通过动态路由
+在推理期选择调用预训练知识或编辑知识；Li 等人提出的 ELDER\cite{li2025elder} 在
+冻结主干上维护多个低秩适应（Low-Rank Adaptation，LoRA）模块，依据输入语义自适
+应选取或融合不同专家；Bini 等人提出的 MemLoRA\cite{bini2025memlora} 将专家知识
+蒸馏至轻量级 LoRA 适配器，面向端侧系统实现模块化知识挂载；LSL（Local Support
+Learning）\cite{benkish2026localsupportlearning}
+从权重矩阵输入空间几何出发，将权重适配器与基于高斯混合模型的局部支持门控配对，
+支持在不访问历史数据的条件下激活对应适配器。面向具身长时序控制，RoboTTT\cite{jiang2026robottt0}
+将测试期训练（Test-Time Training，TTT）层嵌入扩散 Transformer 动作头，在训练与
+推理阶段均通过梯度下降在线更新两层多层感知机快权重，将长达数千时间步的视觉运动
+历史压缩至动态参数空间，图~\ref{fig:intro:robottt} 展示了其架构。
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{chap1_robottt.png}
+  \caption{RoboTTT 方法架构}
+  \label{fig:intro:robottt}
+\end{figure}
+
+隐状态类方法将历史信息保留为模型内部的连续激活、键值（Key-Value，KV）缓存或潜
+向量嵌入等机器原生形式，按信息来源可分为直接复用、压缩变换与生成编码三条路径
+\cite{hu2026memory}。
+在复用与变换方面，Wu 等人提出的 Memorizing Transformers
+\cite{wu2022memorizing} 将历史 KV 激活保存于外部缓存，并在推理阶段通过 $k$ 近邻
+检索直接复用；Zhang 等人提出的 H2O\cite{zhang2023h2o} 依据注意力稀疏性仅保留高
+贡献词元与近期局部 KV 激活，对隐状态缓存实施筛选压缩。
+在生成与多模态编码方面，
+Chevalier 等人提出的 AutoCompressor\cite{chevalier2023autocompressors} 训练模
+型将长上下文编码为连续摘要向量，并作为软提示供后续推理使用；Wang 等人提出的
+MemoryLLM\cite{wang2024memoryllm} 在网络层内嵌入固定容量的可自更新隐状态词元池
+以持续写入新信息；
+% Behrouz 等人提出的 Titans\cite{behrouz2025titans} 将长程历史
+% 在线压缩至可测试期更新的多层感知机权重中，在前向计算时输出潜空间向量状态，其快
+% 权重更新机理亦与前述测试期训练路线相通；
+面向多模态与具身任务，Shi 等人提出的
+MemoryVLA\cite{shi2026memoryvla} 以 Transformer 隐状态构建感知—认知记忆库，同
+步保存感知细节与高层语义；RMBench 中的 Mem-0\cite{chen2026rmbench}
+在执行端维护由潜空间图像向量构成的锚点记忆与滑动窗口缓冲池，经交叉注意力引导动
+作扩散生成，并在规划端辅以关键帧与子任务文本记录，其整体结构如图~\ref{fig:intro:mem0}
+所示；Zhang 等人提出的 Mem-W
+\cite{zhang2026memw} 通过共享的轨迹—潜空间压缩器，将检索到的历史轨迹与历史交
+互前缀统一映射为紧凑的潜空间记忆词元，并与局部观测交织输入策略网络；Tian 等人
+提出的 JAMEL\cite{tian2026jamel} 利用冻结视觉语言模型将每步观测—动作对编码为
+序列末尾隐状态词元并按时序拼接，经线性对齐层投影进策略嵌入空间，由新颖性信号协
+同监督探索与记忆表征。
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{chap1_mem-0.png}
+  \caption{Mem-0 方法架构}
+  \label{fig:intro:mem0}
+\end{figure}
+
+上述三类知识组织范式在可解释性、更新优化代价、调用延迟与模态适应性上呈现出明显
+的权衡特征。
+明文类方法透明度高、易于人工审计，并支持灵活的增删改与动态扩展；但
+其写入过程往往依赖大模型执行摘要或实体抽取，代价较高且易产生信息损益，基于检索
+增强生成（Retrieval-Augmented Generation，RAG）的外部查库流程也会引入额外系
+统延迟，同时离散符号表征较难与连续策略网络端到端联合优化，在多模态空间几何对齐
+上也存在局限。
+参数化类方法将知识紧耦合于前向计算链路之中，支持端到端优化与低延
+迟快速调用；但直接更新或编辑主干权重成本高、难以支持低代价在线写入，且易诱发灾
+难性遗忘或副作用；外挂适配器在阶段增多时亦可能推高推理开销，快权重路线则面临训
+练上下文扩展成本。
+隐状态类方法采用机器原生连续表征，与网络内部注意力计算无缝对
+接，对图像、点云与动作等多模态信号高度友好，并能保留细粒度上下文；但其通常依赖
+额外的编码或压缩模块，按步追加的记忆词元会随交互长度增长推高计算与存储开销，且
+连续潜向量缺乏显式可读性，难以直接用于人工审查与安全追溯。
+自动驾驶作为具身智能的典型应用，对感知—决策链路的安
+全性、多模态融合与响应时延均有严格要求。因此，面向持续学习的自动驾驶知识组织机
+制需要融合三类范式的互补优势，兼顾显式表征的可解释性与动态扩展能力、参数化机制
+的端到端优化与快速调用特性，以及隐状态空间对异构多模态信号的原生友好性。
 
 \section{科学问题与研究内容}
 \label{sec:intro:problem}
@@ -303,7 +470,7 @@ nuPlan\cite{Karnchanachari2024nuplan} 与 Waymax\cite{Gulino2024waymax} 主要�
 采用感知表征预训练与端到端联合微调两阶段优化方案，在多项 CARLA 闭环基准上验证显式
 语义表征对驾驶安全性与可解释性的显著增益。
 
-\textbf{2. 填补闭环持续学习评测空白：面向多能力任务流的持续学习基准构建}
+\textbf{2. 填补持续学习评测空白：面向闭环端到端自动驾驶的持续学习基准构建}
 
 \textbf{技术挑战：} 现有端到端自动驾驶基准停留在静态全量训练与单点性能评估阶段，缺乏
 面向流式能力演进的任务序列设计、过程性遗忘与迁移评价指标以及统一基座下的主流持续学习
@@ -319,7 +486,7 @@ B2D-LL。在数据管线方面，将大规模多能力专家数据按紧急制�
 则化等主流持续学习方法，在正逆序闭环任务流下全面评估其驾驶性能与计算存储开销，实证剖
 析传统参数级防遗忘策略的共性局限。
 
-\textbf{3. 攻克灾难性遗忘与因果混淆难题：基于结构化知识空间的去混淆持续学习框架}
+\textbf{3. 缓解灾难性遗忘与因果混淆：基于结构化知识空间的去混淆持续学习框架}
 
 \textbf{技术挑战：} 开放任务流下的端到端持续学习同时面临固定容量网络的参数覆写、不可
 观测混淆因子诱发的跨任务虚假关联、传统自回归解码器的架构刚性以及不同任务顺序下稳定性

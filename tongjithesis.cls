@@ -958,13 +958,13 @@
         \end{center}
       }
 
-      \hspace*{-1.2cm}
-      \parbox[t][11cm][t]{0.80\textwidth}{
+      \hspace*{-2.0cm}
+      \parbox[t][11cm][t]{\textwidth}{
         \sanhao[1.5] % 1.0 for smaller fonts
         \begin{center}
           \iftongji@profession % 专业学位
               \setlength{\tongji@title@width}{6em}
-              \begin{tabular}{p{12cm}}
+              \begin{tabular}{l}
                 \tongji@eauthortitle               \tongji@title@esep \tongji@eauthor            \\
                 \tongji@estudentnumbertitle        \tongji@title@esep \tongji@studentnumber      \\
                 \tongji@edepartmenttitle           \tongji@title@esep \tongji@edepartment        \\
@@ -982,7 +982,7 @@
           \else % 学术学位
             \ifx\tongji@cassosupervisor\@empty \setlength{\tongji@title@width}{4em}
             \else \setlength{\tongji@title@width}{5em} \fi
-            \begin{tabular}{p{12cm}}
+            \begin{tabular}{l}
                 \tongji@eauthortitle               \tongji@title@esep \tongji@eauthor            \\
                 \tongji@estudentnumbertitle        \tongji@title@esep \tongji@studentnumber      \\
                 \tongji@edepartmenttitle           \tongji@title@esep \tongji@edepartment        \\
